@@ -70,6 +70,13 @@
     border-radius: 10px; padding: 8px 14px; font: 500 12px/1 'JetBrains Mono', monospace; cursor: pointer;
   }
   .btn-reset:hover { border-color: var(--border-light); }
+  .btn-share {
+    background: rgba(72, 98, 227, 0.06); color: var(--accent); border: 1px solid rgba(72, 98, 227, 0.4);
+    border-radius: 10px; padding: 8px 14px; font: 600 12px/1 'JetBrains Mono', monospace;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-share:hover { background: rgba(72, 98, 227, 0.12); border-color: var(--accent); }
+  .btn-share.copied { background: rgba(22, 101, 52, 0.1); color: #166534; border-color: #86efac; }
   .svg-wrap { background: var(--surface); border-radius: 16px; border: 1px solid var(--border); padding: 16px 0 8px; overflow: hidden; }
   .svg-wrap svg { display: block; width: 100%; }
   .cards { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
@@ -199,6 +206,7 @@
     <div class="btn-group" id="majorityGroup"></div>
     <button class="btn-shift" id="shiftBtn" onclick="toggleShift()">○ Enable Shift Mode</button>
     <button class="btn-reset" onclick="resetAll()">Reset</button>
+    <button class="btn-share" id="copyLinkBtn" type="button" onclick="copyShareLink()">Copy link</button>
   </div>
 </div>
 
@@ -696,12 +704,12 @@ function buildMajorityButtons() {
     const btn = document.createElement('button');
     btn.textContent = opt.label;
     btn.className = i===qIdx ? 'active' : '';
-    btn.onclick = () => { qIdx=i; render(); };
+    btn.onclick = () => { qIdx=i; hasUserInteracted = true; render(); };
     grp.appendChild(btn);
   });
 }
-function toggleShift() { showShift = !showShift; render(); }
-function resetAll() { qIdx=1; showShift=false; hasCustomShift=false; oldPos=[...DEFAULT_OLD]; newPos=[...DEFAULT_NEW]; render(); }
+function toggleShift() { showShift = !showShift; hasUserInteracted = true; render(); }
+function resetAll() { qIdx=1; showShift=false; hasCustomShift=false; oldPos=[...DEFAULT_OLD]; newPos=[...DEFAULT_NEW]; hasUserInteracted=false; clearShareHash(); render(); }
 
 // ─── Drag ──────────────────────────────────────────────────────────
 let dragState = null;
@@ -718,6 +726,7 @@ document.addEventListener('pointermove', e => {
     hasCustomShift = true;
     newPos[dragState.index] = pct;
   }
+  hasUserInteracted = true;
   render();
 });
 document.addEventListener('pointerup', () => { dragState = null; });
@@ -968,8 +977,158 @@ function render() {
   }
 }
 
+// ─── URL-Hash State Sharing ────────────────────────────────────────
+let hasUserInteracted = false;
+let suppressHashSync = false;
+let hashSyncTimer = null;
+let copyFeedbackTimer = null;
+
+function fmtShareNum(v) {
+  const r = Math.round(v * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+
+function buildShareHash() {
+  const params = new URLSearchParams();
+  params.set('q', String(MAJORITY_OPTIONS[qIdx].q));
+  params.set('old', oldPos.map(fmtShareNum).join(','));
+  if (showShift || hasCustomShift) {
+    params.set('new', newPos.map(fmtShareNum).join(','));
+    params.set('shift', showShift ? '1' : '0');
+  }
+  return '#' + params.toString().replace(/%2C/gi, ',');
+}
+
+function clearShareHash() {
+  clearTimeout(hashSyncTimer);
+  try {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch (_) {}
+}
+
+function writeShareHashNow() {
+  try {
+    const nextHash = buildShareHash();
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, '', window.location.pathname + window.location.search + nextHash);
+    }
+    return window.location.href;
+  } catch (_) {
+    return window.location.href;
+  }
+}
+
+function scheduleHashSync() {
+  if (suppressHashSync || !hasUserInteracted) return;
+  clearTimeout(hashSyncTimer);
+  hashSyncTimer = setTimeout(() => { writeShareHashNow(); }, 150);
+}
+
+function parsePosList(str) {
+  if (!str) return null;
+  const parts = str.split(',');
+  if (parts.length !== 7) return null;
+  const nums = [];
+  for (const part of parts) {
+    if (part.trim() === '') return null;
+    const n = Number(part);
+    if (!Number.isFinite(n)) return null;
+    nums.push(Math.max(0, Math.min(100, n)));
+  }
+  return nums;
+}
+
+function loadFromHash() {
+  const raw = window.location.hash ? window.location.hash.slice(1) : '';
+  if (!raw) return false;
+  try {
+    const params = new URLSearchParams(raw);
+    const qVal = Number(params.get('q'));
+    const parsedQIdx = MAJORITY_OPTIONS.findIndex(opt => opt.q === qVal);
+    const parsedOld = parsePosList(params.get('old'));
+    if (parsedQIdx === -1 || !parsedOld) return false;
+
+    const newParam = params.get('new');
+    const parsedNew = newParam !== null ? parsePosList(newParam) : null;
+    if (newParam !== null && !parsedNew) return false;
+
+    const shiftParam = params.get('shift');
+    const nextShowShift = shiftParam === '1' || shiftParam === 'true';
+
+    qIdx = parsedQIdx;
+    oldPos = parsedOld;
+    if (parsedNew) {
+      newPos = parsedNew;
+      hasCustomShift = true;
+    } else if (nextShowShift) {
+      newPos = [...DEFAULT_NEW];
+      hasCustomShift = true;
+    } else {
+      newPos = [...parsedOld];
+      hasCustomShift = false;
+    }
+    showShift = nextShowShift;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function copyShareLink() {
+  hasUserInteracted = true;
+  const url = writeShareHashNow();
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch (_) {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+  }
+  if (!copied) {
+    try { window.prompt('Copy this shareable link:', url); } catch (_) {}
+  }
+  const btn = document.getElementById('copyLinkBtn');
+  if (btn) {
+    btn.textContent = '✓ Copied';
+    btn.classList.add('copied');
+    clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = setTimeout(() => {
+      btn.textContent = 'Copy link';
+      btn.classList.remove('copied');
+    }, 2000);
+  }
+}
+
+const _origRenderFn = render;
+render = function() {
+  _origRenderFn();
+  scheduleHashSync();
+};
+
+window.addEventListener('hashchange', () => {
+  suppressHashSync = true;
+  if (loadFromHash()) render();
+  suppressHashSync = false;
+});
+
 window.addEventListener('resize', render);
+suppressHashSync = true;
+loadFromHash();
 render();
+suppressHashSync = false;
 </script>
 </body>
 </html>

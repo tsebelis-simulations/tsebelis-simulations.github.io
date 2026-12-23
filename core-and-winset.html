@@ -270,6 +270,9 @@
   .construction-log .row { align-items: flex-start; }
   .construction-log .label { white-space: nowrap; }
   .reset-btn { background: none; border: 1px solid #ccc; padding: 6px; cursor: pointer; font-family: inherit; font-size: 12px; border-radius: 4px; width: 100%; color: #444; }
+  .share-btn { border-color: #1d4ed8; color: #1d4ed8; background: #eff6ff; font-weight: bold; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+  .share-btn:hover { background: #dbeafe; border-color: #1e40af; color: #1e40af; }
+  .share-btn.copied { border-color: #166534; color: #166534; background: #dcfce7; }
   .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .preset-grid .reset-btn { font-size: 10.5px; padding: 6px 4px; }
   .preset-grid .reset-btn.active { background: #1d4ed8; color: #fff; border-color: #1e3a8a; font-weight: bold; }
@@ -425,6 +428,7 @@
           <button class="reset-btn" data-preset="rigidity-fig-2-5">Rigidity Fig. 2.5</button>
         </div>
         <button class="reset-btn" id="reset" style="margin-top:6px;">Reset positions</button>
+        <button class="reset-btn share-btn" id="copyLinkBtn" type="button" style="margin-top:6px;">Copy shareable link</button>
       </div>
       <div>
         <p class="section-label">Display</p>
@@ -3039,7 +3043,11 @@ function renderControls() {
   const constructionPanel = document.getElementById('constructionLog');
   if (constructionPanel) constructionPanel.innerHTML = constructionLogHtml();
 }
-function renderAll() { renderCanvas(); renderControls(); }
+function renderAll() {
+  renderCanvas();
+  renderControls();
+  if (typeof scheduleHashSync === 'function') scheduleHashSync();
+}
 
 document.querySelectorAll('#numPlayers button').forEach(b => {
   b.addEventListener('click', () => {
@@ -3103,7 +3111,245 @@ window.SimulationMath = {
   isQDividerChord
 };
 
+// ============================================================================
+// URL-Hash State Sharing
+// ============================================================================
+const VALID_PRESETS = new Set(['vp-fig-1-2', 'tm-fig-3-2', 'rigidity-fig-2-3', 'rigidity-fig-2-4', 'rigidity-fig-2-5', 'figure-2-5']);
+const VALID_RULES = new Set(['simple', 'twothirds', 'qualified', 'unanimity', 'custom']);
+const SHOW_KEYS = Object.keys(state.show);
+const DEFAULT_SHOW = Object.assign({}, state.show);
+
+let hasUserInteracted = false;
+let suppressHashSync = false;
+let hashSyncTimer = null;
+let presetShowSnapshot = null;
+
+const _origApplyFigurePreset = applyFigurePreset;
+applyFigurePreset = function(key) {
+  _origApplyFigurePreset(key);
+  presetShowSnapshot = JSON.stringify(state.show);
+};
+
+function round1(v) { return Math.round(v * 10) / 10; }
+function clampCoord(v, max) { return Math.max(0, Math.min(max, v)); }
+
+function encodeBase64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64Url(b64) {
+  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function buildShareHash() {
+  if (state.activePreset && VALID_PRESETS.has(state.activePreset) && presetShowSnapshot === JSON.stringify(state.show)) {
+    return '#preset=' + encodeURIComponent(state.activePreset);
+  }
+  const playersPayload = [];
+  for (let i = 0; i < state.numPlayers; i++) {
+    const p = state.players[i];
+    const obj = {
+      m: p.members.map(pt => [round1(pt.x), round1(pt.y)]),
+      q: p.q,
+      r: effectiveRule(p)
+    };
+    if (p.name && p.name.trim()) obj.nm = p.name.trim();
+    if (Array.isArray(p.labels) && p.labels.some(l => l && l.trim())) {
+      obj.lb = p.labels.map(l => (l || '').trim());
+    }
+    playersPayload.push(obj);
+  }
+  const showDiff = {};
+  for (const k of SHOW_KEYS) {
+    if (Boolean(state.show[k]) !== Boolean(DEFAULT_SHOW[k])) showDiff[k] = Boolean(state.show[k]);
+  }
+  const payload = {
+    v: 1,
+    n: state.numPlayers,
+    a: Math.max(0, Math.min(state.numPlayers - 1, state.activePlayer)),
+    p: playersPayload,
+    sq: [round1(state.sq.x), round1(state.sq.y)],
+    sh: showDiff
+  };
+  if (state.activePreset && VALID_PRESETS.has(state.activePreset)) payload.pr = state.activePreset;
+  return '#s=' + encodeBase64Url(JSON.stringify(payload));
+}
+
+function clearShareHash() {
+  clearTimeout(hashSyncTimer);
+  try {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch (_) {}
+}
+
+function writeShareHashNow() {
+  try {
+    const nextHash = buildShareHash();
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, '', window.location.pathname + window.location.search + nextHash);
+    }
+    return window.location.href;
+  } catch (_) {
+    return window.location.href;
+  }
+}
+
+function scheduleHashSync() {
+  if (suppressHashSync || !hasUserInteracted) return;
+  clearTimeout(hashSyncTimer);
+  hashSyncTimer = setTimeout(() => { writeShareHashNow(); }, 150);
+}
+
+function loadFromHash() {
+  const raw = window.location.hash ? window.location.hash.slice(1) : '';
+  if (!raw) return false;
+  try {
+    if (raw.startsWith('preset=')) {
+      const key = decodeURIComponent(raw.slice('preset='.length)).trim();
+      if (!VALID_PRESETS.has(key)) return false;
+      applyFigurePreset(key);
+      return true;
+    }
+    if (raw.startsWith('s=')) {
+      const encoded = raw.slice(2);
+      if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) return false;
+      const data = JSON.parse(decodeBase64Url(encoded));
+      if (!data || data.v !== 1) return false;
+      const n = Number(data.n);
+      if (!Number.isInteger(n) || n < 1 || n > 3) return false;
+      if (!Array.isArray(data.p) || data.p.length < n) return false;
+      const parsedPlayers = [];
+      for (let i = 0; i < n; i++) {
+        const po = data.p[i];
+        if (!po || !Array.isArray(po.m) || po.m.length < MIN_MEMBERS || po.m.length > MAX_MEMBERS) return false;
+        const members = [];
+        for (const pt of po.m) {
+          if (!Array.isArray(pt) || pt.length !== 2) return false;
+          const x = Number(pt[0]), y = Number(pt[1]);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+          members.push({ x: clampCoord(x, W), y: clampCoord(y, H) });
+        }
+        const q = Number(po.q);
+        if (!Number.isInteger(q) || q < 1 || q > members.length) return false;
+        const r = VALID_RULES.has(po.r) ? po.r : 'custom';
+        const name = typeof po.nm === 'string' ? po.nm.slice(0, 60) : '';
+        const labels = Array.isArray(po.lb) && po.lb.length === members.length
+          ? po.lb.map(l => (typeof l === 'string' ? l.slice(0, 20) : ''))
+          : [];
+        parsedPlayers.push({ members, q, rule: r, name, labels });
+      }
+      if (!Array.isArray(data.sq) || data.sq.length !== 2) return false;
+      const sqx = Number(data.sq[0]), sqy = Number(data.sq[1]);
+      if (!Number.isFinite(sqx) || !Number.isFinite(sqy)) return false;
+
+      clearPlayerNames();
+      state.addMode = false;
+      state.pendingMemberClick = null;
+      state.numPlayers = n;
+      state.activePlayer = Number.isInteger(data.a) ? Math.max(0, Math.min(n - 1, data.a)) : 0;
+      for (let i = 0; i < n; i++) {
+        state.players[i].members = parsedPlayers[i].members;
+        state.players[i].q = parsedPlayers[i].q;
+        state.players[i].rule = parsedPlayers[i].rule;
+        state.players[i].name = parsedPlayers[i].name;
+        state.players[i].labels = parsedPlayers[i].labels;
+      }
+      for (let i = n; i < 3; i++) {
+        if (!state.players[i].members.length) state.players[i].members = layoutPlayer(i, 5, Math.max(2, i + 1));
+      }
+      state.sq = { x: clampCoord(sqx, W), y: clampCoord(sqy, H) };
+      state.show = Object.assign({}, DEFAULT_SHOW);
+      if (data.sh && typeof data.sh === 'object') {
+        for (const k of SHOW_KEYS) {
+          if (typeof data.sh[k] === 'boolean') state.show[k] = data.sh[k];
+        }
+      }
+      state.activePreset = (typeof data.pr === 'string' && VALID_PRESETS.has(data.pr)) ? data.pr : null;
+      presetShowSnapshot = null;
+      return true;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function copyTextWithFallback(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) return true;
+  } catch (_) {}
+  try { window.prompt('Copy this shareable link:', text); } catch (_) {}
+  return false;
+}
+
+const copyLinkBtn = document.getElementById('copyLinkBtn');
+let copyFeedbackTimer = null;
+if (copyLinkBtn) {
+  copyLinkBtn.addEventListener('click', async () => {
+    hasUserInteracted = true;
+    const url = writeShareHashNow();
+    await copyTextWithFallback(url);
+    copyLinkBtn.textContent = '✓ Link copied';
+    copyLinkBtn.classList.add('copied');
+    clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = setTimeout(() => {
+      copyLinkBtn.textContent = 'Copy shareable link';
+      copyLinkBtn.classList.remove('copied');
+    }, 2000);
+  });
+}
+
+document.getElementById('reset').addEventListener('click', () => {
+  hasUserInteracted = false;
+  presetShowSnapshot = null;
+  clearShareHash();
+});
+
+const pageEl = document.querySelector('.page');
+if (pageEl) {
+  ['pointerdown', 'input', 'change', 'click'].forEach(evt => {
+    pageEl.addEventListener(evt, e => {
+      if (e.target && (e.target.closest('#reset') || e.target.closest('#copyLinkBtn'))) return;
+      if (e.target && e.target.closest('button, input, select, svg, .body-pill, .member-row')) {
+        hasUserInteracted = true;
+      }
+    }, true);
+  });
+}
+
+window.addEventListener('hashchange', () => {
+  suppressHashSync = true;
+  const loaded = loadFromHash();
+  if (loaded) renderAll();
+  suppressHashSync = false;
+});
+
+suppressHashSync = true;
+loadFromHash();
 renderAll();
+suppressHashSync = false;
 </script>
 </body>
 </html>

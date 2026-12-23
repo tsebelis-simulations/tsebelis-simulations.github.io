@@ -18,6 +18,10 @@ This repository hosts the browser-based interactive simulations linked from Geor
 - `assets/` — Preview screenshots used on the hub page and on WordPress.
 - `.nojekyll` — Tells GitHub Pages to serve these static files directly without processing them through Jekyll.
 
+## Shareable Configuration Links
+
+Every simulation supports sharing a specific setup directly in the URL hash (`#...`) with no backend required: click **Copy shareable link** / **Copy link** (or copy the address bar after making changes). In `core-and-winset.html`, built-in book figures also have short links such as `#preset=figure-2-5` and `#preset=vp-fig-1-2`.
+
 ## How Deployment Works
 
 GitHub Pages automatically publishes whatever is on the `main` branch (root folder `/`). To update a simulation, replace the file on `main` and push—changes typically go live within a minute.

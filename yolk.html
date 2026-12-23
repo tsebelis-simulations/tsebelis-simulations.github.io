@@ -44,6 +44,9 @@
 
   .btn-reset { margin-top: 12px; width: 100%; padding: 8px 0; background: none; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: inherit; color: #777; cursor: pointer; }
   .btn-reset:hover { border-color: #999; color: #555; }
+  .btn-share { margin-top: 8px; width: 100%; padding: 8px 0; background: #eef3fb; border: 1px solid #2d4a7a; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: inherit; color: #2d4a7a; cursor: pointer; transition: all 0.15s; }
+  .btn-share:hover { background: #dce6f7; }
+  .btn-share.copied { background: #dcfce7; border-color: #166534; color: #166534; }
 
   .legend { margin-top: 16px; padding: 14px; background: #fff; border-radius: 6px; border: 1px solid #e0ddd6; font-size: 11.5px; line-height: 1.8; color: #666; }
   .legend p { margin: 4px 0; }
@@ -199,6 +202,7 @@
       <!-- Info -->
       <div class="info-panel" id="infoPanel"></div>
       <button class="btn-reset" id="btnReset">Reset to preset (5 voters)</button>
+      <button class="btn-share" id="copyLinkBtn" type="button">Copy shareable link</button>
       <!-- Legend -->
       <div class="legend">
         <div class="section-label">Reference</div>
@@ -1300,7 +1304,7 @@ btnGen.addEventListener("click", () => {
   const pad = 40;
   voters = [];
   for (let i=0;i<count;i++) voters.push({x:pad+Math.random()*(W-2*pad), y:pad+Math.random()*(H-2*pad), id:++nextId});
-  sq = null; pendingClick = null; render();
+  sq = null; pendingClick = null; hasUserInteracted = true; render();
 });
 
 document.getElementById("modeVoter").addEventListener("click", () => {
@@ -1316,6 +1320,7 @@ function toggleLayer(id, boxId, getter, setter) {
   document.getElementById(id).addEventListener("click", () => {
     setter(); const on = getter();
     document.getElementById(boxId).style.background = on ? document.getElementById(boxId).style.borderColor : "transparent";
+    hasUserInteracted = true;
     render();
   });
 }
@@ -1325,10 +1330,10 @@ toggleLayer("togMedian","boxMedian",()=>showMedian,()=>{showMedian=!showMedian;
 toggleLayer("togYolk","boxYolk",()=>showYolk,()=>{showYolk=!showYolk;});
 toggleLayer("togWin","boxWin",()=>showWinSet,()=>{showWinSet=!showWinSet;});
 
-document.getElementById("chkBinding").addEventListener("change", e => { showBindingOnly=e.target.checked; render(); });
+document.getElementById("chkBinding").addEventListener("change", e => { showBindingOnly=e.target.checked; hasUserInteracted = true; render(); });
 
 document.getElementById("btnReset").addEventListener("click", () => {
-  voters = PRESET.map((p,i)=>({...p,id:i+1})); sq=null; pendingClick=null; nextId=10; render();
+  voters = PRESET.map((p,i)=>({...p,id:i+1})); sq=null; pendingClick=null; nextId=10; hasUserInteracted = false; clearShareHash(); render();
 });
 
 // ESC cancels pending first click
@@ -1336,8 +1341,185 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && pendingClick) { pendingClick = null; render(); }
 });
 
+// ─── URL-Hash State Sharing ─────────────────────────────────────
+let hasUserInteracted = false;
+let suppressHashSync = false;
+let hashSyncTimer = null;
+let copyFeedbackTimer = null;
+
+function round1(v) { return Math.round(v * 10) / 10; }
+function clampCoord(v, max) { return Math.max(0, Math.min(max, v)); }
+
+function encodeBase64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeBase64Url(b64) {
+  const padded = b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function syncLayerUI() {
+  const bm = document.getElementById("boxMedian");
+  const by = document.getElementById("boxYolk");
+  const bw = document.getElementById("boxWin");
+  if (bm) bm.style.background = showMedian ? bm.style.borderColor : "transparent";
+  if (by) by.style.background = showYolk ? by.style.borderColor : "transparent";
+  if (bw) bw.style.background = showWinSet ? bw.style.borderColor : "transparent";
+  const br = document.getElementById("bindingRow");
+  if (br) br.style.display = showMedian ? "flex" : "none";
+  const cb = document.getElementById("chkBinding");
+  if (cb) cb.checked = Boolean(showBindingOnly);
+}
+
+function buildShareHash() {
+  const payload = {
+    v: 1,
+    pt: voters.map(p => [round1(p.x), round1(p.y)])
+  };
+  if (sq && Number.isFinite(sq.x) && Number.isFinite(sq.y)) {
+    payload.sq = [round1(sq.x), round1(sq.y)];
+  }
+  const layers = [showMedian ? 1 : 0, showYolk ? 1 : 0, showWinSet ? 1 : 0, showBindingOnly ? 1 : 0];
+  if (layers[0] !== 1 || layers[1] !== 1 || layers[2] !== 1 || layers[3] !== 0) {
+    payload.l = layers;
+  }
+  return "#s=" + encodeBase64Url(JSON.stringify(payload));
+}
+
+function clearShareHash() {
+  clearTimeout(hashSyncTimer);
+  try {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  } catch (_) {}
+}
+
+function writeShareHashNow() {
+  try {
+    const nextHash = buildShareHash();
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, "", window.location.pathname + window.location.search + nextHash);
+    }
+    return window.location.href;
+  } catch (_) {
+    return window.location.href;
+  }
+}
+
+function scheduleHashSync() {
+  if (suppressHashSync || !hasUserInteracted) return;
+  clearTimeout(hashSyncTimer);
+  hashSyncTimer = setTimeout(() => { writeShareHashNow(); }, 150);
+}
+
+function loadFromHash() {
+  const raw = window.location.hash ? window.location.hash.slice(1) : "";
+  if (!raw || !raw.startsWith("s=")) return false;
+  try {
+    const encoded = raw.slice(2);
+    if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) return false;
+    const data = JSON.parse(decodeBase64Url(encoded));
+    if (!data || data.v !== 1) return false;
+    if (!Array.isArray(data.pt) || data.pt.length < 3 || data.pt.length > MAX || data.pt.length % 2 === 0) return false;
+    const pts = [];
+    for (let i = 0; i < data.pt.length; i++) {
+      const pair = data.pt[i];
+      if (!Array.isArray(pair) || pair.length !== 2) return false;
+      const x = Number(pair[0]), y = Number(pair[1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+      pts.push({ x: clampCoord(x, W), y: clampCoord(y, H), id: i + 1 });
+    }
+    let nextSq = null;
+    if (data.sq !== undefined && data.sq !== null) {
+      if (!Array.isArray(data.sq) || data.sq.length !== 2) return false;
+      const sx = Number(data.sq[0]), sy = Number(data.sq[1]);
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) return false;
+      nextSq = { x: clampCoord(sx, W), y: clampCoord(sy, H) };
+    }
+    voters = pts;
+    nextId = voters.length + 10;
+    sq = nextSq;
+    pendingClick = null;
+    if (Array.isArray(data.l) && data.l.length === 4) {
+      showMedian = Boolean(data.l[0]);
+      showYolk = Boolean(data.l[1]);
+      showWinSet = Boolean(data.l[2]);
+      showBindingOnly = Boolean(data.l[3]);
+    } else {
+      showMedian = true; showYolk = true; showWinSet = true; showBindingOnly = false;
+    }
+    syncLayerUI();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+const copyLinkBtn = document.getElementById("copyLinkBtn");
+if (copyLinkBtn) {
+  copyLinkBtn.addEventListener("click", async () => {
+    hasUserInteracted = true;
+    const url = writeShareHashNow();
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch (_) {}
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+    if (!copied) {
+      try { window.prompt("Copy this shareable link:", url); } catch (_) {}
+    }
+    copyLinkBtn.textContent = "✓ Link copied";
+    copyLinkBtn.classList.add("copied");
+    clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = setTimeout(() => {
+      copyLinkBtn.textContent = "Copy shareable link";
+      copyLinkBtn.classList.remove("copied");
+    }, 2000);
+  });
+}
+
+svg.addEventListener("pointerdown", () => { hasUserInteracted = true; });
+svg.addEventListener("click", () => { hasUserInteracted = true; });
+svg.addEventListener("dblclick", () => { hasUserInteracted = true; });
+
+const _origRenderFn = render;
+render = function() {
+  _origRenderFn();
+  scheduleHashSync();
+};
+
+window.addEventListener("hashchange", () => {
+  suppressHashSync = true;
+  if (loadFromHash()) render();
+  suppressHashSync = false;
+});
+
 // ─── Init ───────────────────────────────────────────────────────
+suppressHashSync = true;
+loadFromHash();
 render();
+suppressHashSync = false;
 </script>
 </body>
 </html>
