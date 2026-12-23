@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Yolk — Interactive Spatial Voting Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #f5f4f0; padding: 0; min-height: 100vh; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 24px; }
+  .header { margin-bottom: 16px; border-bottom: 2px solid #2d4a7a; padding-bottom: 8px; }
+  .header h1 { font-size: 22px; font-weight: 700; color: #1a2d4d; letter-spacing: -0.02em; }
+  .header p { font-size: 13px; color: #666; margin-top: 4px; font-style: italic; }
+  .main { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .canvas-wrap { flex: 1 1 720px; min-width: 400px; }
+  .canvas-hint { display: flex; gap: 16px; margin-top: 8px; font-size: 11px; color: #888; font-style: italic; }
+  .canvas-hint span:last-child { margin-left: auto; }
+  svg { width: 100%; background: #faf9f6; border-radius: 6px; border: 1px solid #d5d2c8; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+
+  .panel { flex: 0 0 260px; min-width: 240px; }
+  .section { margin-bottom: 16px; }
+  .section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #999; margin-bottom: 6px; }
+  .gen-row { display: flex; gap: 8px; align-items: center; }
+  .gen-row input[type=range] { flex: 1; accent-color: #2d4a7a; }
+  .gen-row input[type=number] { width: 48px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; font-family: 'Courier New', monospace; text-align: center; color: #444; background: #fff; }
+  .btn-gen { margin-top: 6px; width: 100%; padding: 7px 0; background: #2d4a7a; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: inherit; color: #fff; cursor: pointer; }
+  .btn-gen:hover { background: #1a2d4d; }
+
+  .mode-toggle { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid #ccc; }
+  .mode-toggle button { flex: 1; padding: 7px 0; border: none; font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.15s; }
+  .mode-toggle button.active { background: #2d4a7a; color: #fff; }
+  .mode-toggle button:not(.active) { background: #fff; color: #555; }
+
+  .layer-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; cursor: pointer; font-size: 13px; color: #444; }
+  .layer-box { width: 16px; height: 16px; border-radius: 3px; display: inline-block; transition: all 0.15s; flex-shrink: 0; }
+  .binding-row { display: flex; align-items: center; gap: 8px; padding: 3px 0 2px 24px; cursor: pointer; font-size: 12px; color: #777; }
+  .binding-row input { accent-color: #6b4d8a; }
+  .sampled-note { padding: 2px 0 2px 24px; font-size: 10px; color: #b08030; }
+
+  .info-panel { background: #fff; border-radius: 6px; padding: 14px; border: 1px solid #e0ddd6; font-size: 13px; line-height: 1.7; }
+  .info-panel .mono { font-family: 'Courier New', monospace; font-size: 12px; color: #444; }
+  .info-panel .mono span.lbl { color: #999; }
+  .info-panel .mono .divider { margin-top: 6px; border-top: 1px solid #eee; padding-top: 6px; }
+
+  .btn-reset { margin-top: 12px; width: 100%; padding: 8px 0; background: none; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: inherit; color: #777; cursor: pointer; }
+  .btn-reset:hover { border-color: #999; color: #555; }
+
+  .legend { margin-top: 16px; padding: 14px; background: #fff; border-radius: 6px; border: 1px solid #e0ddd6; font-size: 11.5px; line-height: 1.8; color: #666; }
+  .legend p { margin: 4px 0; }
+  .legend .indent { margin: 4px 0 4px 10px; border-left: 2px solid #ddd; padding-left: 8px; }
+  .legend .indent p { margin: 2px 0; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+
+  /* Scoped navigation bar for hosted simulations */
+  .tsebelis-topbar {
+    width: 100%;
+    background: #1a2d4d;
+    color: #e6ecf5;
+    border-bottom: 1px solid #0f1d35;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  .tsebelis-topbar * {
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+  .tsebelis-topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 9px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+  }
+  .tsebelis-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tsebelis-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .tsebelis-topbar a {
+    color: #dce5f2;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tsebelis-topbar a:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home {
+    color: #ffffff;
+    font-weight: 600;
+    padding-left: 0;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home:hover {
+    background: transparent;
+    text-decoration: underline;
+  }
+  .tsebelis-topbar .tsebelis-topbar-sep {
+    color: rgba(255, 255, 255, 0.35);
+    user-select: none;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  @media (max-width: 720px) {
+    .tsebelis-topbar-inner { padding: 8px 14px; }
+    .tsebelis-topbar-right { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<nav class="tsebelis-topbar" aria-label="Simulation navigation">
+  <div class="tsebelis-topbar-inner">
+    <div class="tsebelis-topbar-left">
+      <a class="tsebelis-topbar-home" href="https://sites.lsa.umich.edu/tsebelis/">&larr; George Tsebelis</a>
+      <span class="tsebelis-topbar-sep" aria-hidden="true">|</span>
+      <a href="./">All Simulations</a>
+    </div>
+    <div class="tsebelis-topbar-right">
+      <a href="core-and-winset.html">Core &amp; Winset</a>
+      <a href="preference-shift.html">1D Preference Shift</a>
+      <a href="yolk.html" class="tsebelis-topbar-active" aria-current="page">The Yolk</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="header">
+    <h1>The Yolk</h1>
+    <p>Smallest circle intersecting every median line · Ferejohn, McKelvey &amp; Packel (1984)</p>
+  </div>
+  <div class="main">
+    <div class="canvas-wrap">
+      <svg id="svg" viewBox="0 0 720 480"></svg>
+      <div class="canvas-hint">
+        <span>Click twice to place a pair · Drag to move · Double-click to remove pair</span>
+        <span id="counter">5 / 99 voters</span>
+      </div>
+    </div>
+    <div class="panel">
+      <!-- Generate -->
+      <div class="section">
+        <div class="section-label">Generate Voters</div>
+        <div class="gen-row">
+          <input type="range" id="slider" min="3" max="99" step="2" value="21">
+          <input type="number" id="numInput" min="3" max="99" step="2" value="21">
+        </div>
+        <button class="btn-gen" id="btnGen">Generate 21 random voters</button>
+      </div>
+      <!-- Mode -->
+      <div class="section">
+        <div class="section-label">Placement Mode</div>
+        <div class="mode-toggle">
+          <button id="modeVoter" class="active">Voters</button>
+          <button id="modeSQ">Status Quo</button>
+        </div>
+      </div>
+      <!-- Layers -->
+      <div class="section">
+        <div class="section-label">Display Layers</div>
+        <div class="layer-row" id="togMedian">
+          <span class="layer-box" id="boxMedian" style="border:2px solid #9b8bb4; background:#9b8bb4;"></span>
+          <span>Median lines</span>
+        </div>
+        <div class="layer-row" id="togYolk">
+          <span class="layer-box" id="boxYolk" style="border:2px solid #d4872e; background:#d4872e;"></span>
+          <span>Yolk</span>
+        </div>
+        <div class="layer-row" id="togWin">
+          <span class="layer-box" id="boxWin" style="border:2px solid #27ae60; background:#27ae60;"></span>
+          <span>Win-set bounds</span>
+        </div>
+        <label class="binding-row" id="bindingRow">
+          <input type="checkbox" id="chkBinding"> Binding only
+        </label>
+        <div class="sampled-note" id="sampledNote" style="display:none;"></div>
+      </div>
+      <!-- Info -->
+      <div class="info-panel" id="infoPanel"></div>
+      <button class="btn-reset" id="btnReset">Reset to preset (5 voters)</button>
+      <!-- Legend -->
+      <div class="legend">
+        <div class="section-label">Reference</div>
+        <p>The <strong style="color:#c06a10">yolk</strong> is the smallest circle intersecting every <strong style="color:#6b4d8a">median line</strong>.</p>
+        <p>For any <strong style="color:#c0392b">SQ</strong> at distance <em>d</em> from <em>Y</em>:</p>
+        <div class="indent">
+          <p><span class="swatch" style="background:rgba(39,174,96,0.25);border:1px solid #27ae60;"></span> Inner (<em>d − 2r</em>): <strong>definitely</strong> defeats SQ</p>
+          <p><span class="swatch" style="background:rgba(39,174,96,0.08);border:1px dashed #27ae60;"></span> Annulus: <strong>may</strong> defeat SQ</p>
+          <p>Outside (<em>d + 2r</em>): <strong>cannot</strong> defeat SQ</p>
+        </div>
+        <p>As <em>r → 0</em> (many voters), both bounds converge to radius <em>d</em>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const W = 720, H = 480, MAX = 99;
+const PRESET = [
+  {x:190,y:140},{x:400,y:90},{x:530,y:230},
+  {x:410,y:390},{x:160,y:330}
+];
+
+// ============================================================================
+// Module A: Exact Arbitrary-Precision Rational Arithmetic (BigInt)
+// ============================================================================
+const _f64Buf = new ArrayBuffer(8);
+const _f64View = new Float64Array(_f64Buf);
+const _u64View = new BigUint64Array(_f64Buf);
+
+function gcdBig(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+function lcmBig(a, b) {
+  if (a === 0n || b === 0n) return 0n;
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  return (a / gcdBig(a, b)) * b;
+}
+
+const Frac = {
+  ZERO: Object.freeze({ n: 0n, d: 1n }),
+  ONE: Object.freeze({ n: 1n, d: 1n }),
+  HALF: Object.freeze({ n: 1n, d: 2n }),
+  TWO: Object.freeze({ n: 2n, d: 1n }),
+
+  make(n, d = 1n) {
+    if (typeof n !== 'bigint') n = BigInt(n);
+    if (typeof d !== 'bigint') d = BigInt(d);
+    if (d === 0n) throw new RangeError('Division by zero in Frac.make');
+    if (n === 0n) return Frac.ZERO;
+    if (d < 0n) { n = -n; d = -d; }
+    if (d === 1n) return { n, d: 1n };
+    const g = gcdBig(n, d);
+    return { n: n / g, d: d / g };
+  },
+
+  fromNumber(x) {
+    if (typeof x !== 'number' || !Number.isFinite(x)) {
+      throw new RangeError(`Non-finite number in Frac.fromNumber: ${x}`);
+    }
+    if (x === 0) return Frac.ZERO;
+    _f64View[0] = x;
+    const bits = _u64View[0];
+    const sign = (bits >> 63n) ? -1n : 1n;
+    const expBits = Number((bits >> 52n) & 0x7ffn);
+    const mant = bits & ((1n << 52n) - 1n);
+    let sig = expBits === 0 ? mant : ((1n << 52n) | mant);
+    let exp = expBits === 0 ? -1074 : expBits - 1075;
+    while (exp < 0 && (sig & 1n) === 0n) {
+      sig >>= 1n;
+      exp++;
+    }
+    if (exp >= 0) return { n: sign * (sig << BigInt(exp)), d: 1n };
+    return { n: sign * sig, d: 1n << BigInt(-exp) };
+  },
+
+  toFrac(v) {
+    if (typeof v === 'number') return Frac.fromNumber(v);
+    if (v && typeof v === 'object' && typeof v.n === 'bigint' && typeof v.d === 'bigint') {
+      return Frac.make(v.n, v.d);
+    }
+    throw new TypeError(`Expected number or Frac, got ${v}`);
+  },
+
+  toNumber(q) {
+    if (q.n === 0n) return 0;
+    const neg = q.n < 0n;
+    const an = neg ? -q.n : q.n;
+    const ad = q.d;
+    if (ad === 1n && an <= 9007199254740991n) return neg ? -Number(an) : Number(an);
+    const bn = an.toString(2).length;
+    const bd = ad.toString(2).length;
+    const shift = 55 - (bn - bd);
+    let scaled;
+    if (shift >= 0) scaled = (an << BigInt(shift)) / ad;
+    else scaled = an / (ad << BigInt(-shift));
+    let val;
+    if (shift >= -1000 && shift <= 1000) {
+      val = Number(scaled) * Math.pow(2, -shift);
+    } else {
+      const half = shift >> 1;
+      val = (Number(scaled) * Math.pow(2, -half)) * Math.pow(2, -(shift - half));
+    }
+    return neg ? -val : val;
+  },
+
+  add(a, b) {
+    if (a.n === 0n) return b;
+    if (b.n === 0n) return a;
+    if (a.d === b.d) return Frac.make(a.n + b.n, a.d);
+    return Frac.make(a.n * b.d + b.n * a.d, a.d * b.d);
+  },
+
+  sub(a, b) {
+    if (b.n === 0n) return a;
+    if (a.n === 0n) return { n: -b.n, d: b.d };
+    if (a.d === b.d) return Frac.make(a.n - b.n, a.d);
+    return Frac.make(a.n * b.d - b.n * a.d, a.d * b.d);
+  },
+
+  mul(a, b) {
+    if (a.n === 0n || b.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.n, a.d * b.d);
+  },
+
+  div(a, b) {
+    if (b.n === 0n) throw new RangeError('Division by zero in Frac.div');
+    if (a.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.d, a.d * b.n);
+  },
+
+  neg(a) { return a.n === 0n ? Frac.ZERO : { n: -a.n, d: a.d }; },
+  abs(a) { return a.n < 0n ? { n: -a.n, d: a.d } : a; },
+  cmp(a, b) {
+    if (a.d === b.d) return a.n < b.n ? -1 : (a.n > b.n ? 1 : 0);
+    const l = a.n * b.d, r = b.n * a.d;
+    return l < r ? -1 : (l > r ? 1 : 0);
+  },
+  eq(a, b) { return a.n === b.n && a.d === b.d; },
+  lt(a, b) { return Frac.cmp(a, b) < 0; },
+  le(a, b) { return Frac.cmp(a, b) <= 0; },
+  gt(a, b) { return Frac.cmp(a, b) > 0; },
+  ge(a, b) { return Frac.cmp(a, b) >= 0; }
+};
+
+function ptFromNum(p) {
+  return { x: Frac.toFrac(p.x), y: Frac.toFrac(p.y) };
+}
+
+function scalePointsToIntGrid(voters) {
+  const n = voters ? voters.length : 0;
+  const votersQ = new Array(n);
+  let scale = 1n;
+  for (let i = 0; i < n; i++) {
+    const q = ptFromNum(voters[i]);
+    votersQ[i] = q;
+    scale = lcmBig(scale, q.x.d);
+    scale = lcmBig(scale, q.y.d);
+  }
+  const pts = new Array(n);
+  let maxMag = 0;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const q = votersQ[i];
+    const x = Frac.toNumber(q.x);
+    const y = Frac.toNumber(q.y);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    const mag = Math.abs(x) + Math.abs(y);
+    if (mag > maxMag) maxMag = mag;
+    pts[i] = {
+      ix: (q.x.n * scale) / q.x.d,
+      iy: (q.y.n * scale) / q.y.d,
+      x,
+      y,
+      idx: i,
+      xQ: q.x,
+      yQ: q.y
+    };
+  }
+  const spread = n > 1 ? Math.hypot(maxX - minX, maxY - minY) : 0;
+  const coordBound = maxMag > 0 ? maxMag : 1;
+  pts.scale = scale;
+  return { n, scale, coordBound, spread, minX, maxX, minY, maxY, pts };
+}
+
+// ============================================================================
+// Module B: Certified Stone-Tovey Exact 2D Yolk & Deduplicated Median Lines
+// ============================================================================
+function quickselectOrder(order, keys, left, right, target) {
+  while (left < right) {
+    if (right - left <= 12) {
+      for (let i = left + 1; i <= right; i++) {
+        const oi = order[i];
+        const ki = keys[oi];
+        let j = i - 1;
+        while (j >= left && keys[order[j]] > ki) {
+          order[j + 1] = order[j];
+          j--;
+        }
+        order[j + 1] = oi;
+      }
+      return;
+    }
+    const mid = (left + right) >> 1;
+    const pivotKey = keys[order[mid]];
+    let i = left, j = right;
+    while (i <= j) {
+      while (keys[order[i]] < pivotKey) i++;
+      while (keys[order[j]] > pivotKey) j--;
+      if (i <= j) {
+        const tmp = order[i];
+        order[i] = order[j];
+        order[j] = tmp;
+        i++;
+        j--;
+      }
+    }
+    if (j < target && i > target) return;
+    if (target <= j) right = j;
+    else left = i;
+  }
+}
+
+function certifiedPivotForNormal(pts, order, projF, loIdx, hiIdx, uxF, uyF, midX, midY, refScale) {
+  const n = pts.length;
+  for (let k = 0; k < n; k++) {
+    order[k] = k;
+    projF[k] = uxF * pts[k].x + uyF * pts[k].y;
+  }
+  quickselectOrder(order, projF, 0, n - 1, loIdx);
+  const candLo = pts[order[loIdx]];
+  let candHi = candLo;
+  if (hiIdx !== loIdx) {
+    quickselectOrder(order, projF, loIdx + 1, n - 1, hiIdx);
+    candHi = pts[order[hiIdx]];
+  }
+
+  const eps = 1e-10 * refScale;
+  const checkCand = (cand, targetIdx) => {
+    const val = projF[cand.idx];
+    let cntBelow = 0, cntSame = 0, cntAbove = 0;
+    for (let k = 0; k < n; k++) {
+      const p = pts[k];
+      if (p.ix === cand.ix && p.iy === cand.iy) {
+        cntSame++;
+      } else {
+        const d = projF[k] - val;
+        if (d < -eps) cntBelow++;
+        else if (d > eps) cntAbove++;
+        else return false;
+      }
+    }
+    return cntBelow + cntSame + cntAbove === n && cntBelow <= targetIdx && targetIdx < cntBelow + cntSame;
+  };
+
+  if (Number.isFinite(uxF) && Number.isFinite(uyF) &&
+      checkCand(candLo, loIdx) && (hiIdx === loIdx || checkCand(candHi, hiIdx))) {
+    return [candLo, candHi];
+  }
+
+  // Exact BigInt fallback when separation is below float certification threshold
+  const exactSorted = pts.slice().sort((a, b) => {
+    const da = a.ix * midX + a.iy * midY;
+    const db = b.ix * midX + b.iy * midY;
+    return da < db ? -1 : (da > db ? 1 : 0);
+  });
+  return [exactSorted[loIdx], exactSorted[hiIdx]];
+}
+
+function getConePairExactBig(p, q) {
+  const dx = q.ix - p.ix, dy = q.iy - p.iy;
+  let nx = -dy, ny = dx;
+  if (ny < 0n || (ny === 0n && nx < 0n)) { nx = -nx; ny = -ny; }
+  return { nx, ny };
+}
+
+function collectPairwiseMedianLines(grid) {
+  const { n, scale, coordBound, spread, pts } = grid;
+  if (n < 3) return [];
+  const thr = Math.ceil(n / 2);
+  const refScale = spread > 0 ? spread : coordBound;
+  const epsScreen = 1e-8 * refScale;
+  const minLenScreen = 1e-6 * refScale;
+  const lineMap = new Map();
+
+  for (let i = 0; i < n; i++) {
+    const pi = pts[i];
+    for (let j = i + 1; j < n; j++) {
+      const pj = pts[j];
+      const fdx = pj.x - pi.x, fdy = pj.y - pi.y;
+      const flen = Math.hypot(fdx, fdy);
+      if (flen > minLenScreen) {
+        const fa = -fdy / flen, fb = fdx / flen, fc = -(fa * pi.x + fb * pi.y);
+        let nP_ub = 0, nN_ub = 0;
+        for (let k = 0; k < n; k++) {
+          const d = fa * pts[k].x + fb * pts[k].y + fc;
+          if (d >= -epsScreen) nP_ub++;
+          if (d <= epsScreen) nN_ub++;
+        }
+        if (nP_ub < thr || nN_ub < thr) continue;
+      }
+
+      const dx = pj.ix - pi.ix, dy = pj.iy - pi.iy;
+      if (dx === 0n && dy === 0n) continue;
+      let ia = -dy, ib = dx, ic = -(ia * pi.ix + ib * pi.iy);
+      if (ia < 0n || (ia === 0n && ib < 0n)) { ia = -ia; ib = -ib; ic = -ic; }
+      const g = gcdBig(gcdBig(ia, ib), ic);
+      ia /= g; ib /= g; ic /= g;
+      const key = `${ia},${ib},${ic}`;
+      if (lineMap.has(key)) continue;
+
+      let nP = 0, nN = 0;
+      for (let k = 0; k < n; k++) {
+        const d = ia * pts[k].ix + ib * pts[k].iy + ic;
+        if (d >= 0n) nP++;
+        if (d <= 0n) nN++;
+      }
+      if (nP >= thr && nN >= thr) {
+        const cQ = Frac.make(ic, scale);
+        const af = Number(ia), bf = Number(ib), cf = Frac.toNumber(cQ);
+        const len = Math.hypot(af, bf);
+        lineMap.set(key, {
+          a: af / len,
+          b: bf / len,
+          c: cf / len,
+          aQ: { n: ia, d: 1n },
+          bQ: { n: ib, d: 1n },
+          cQ,
+          vi: i,
+          vj: j,
+          ia,
+          ib,
+          ic,
+          scale,
+          nonLimiting: false
+        });
+      }
+    }
+  }
+  return Array.from(lineMap.values());
+}
+
+function buildUpperNormalsFromItems(items, getExFn) {
+  items.sort((u, v) => {
+    const crF = u.ux * v.uy - u.uy * v.ux;
+    if (Math.abs(crF) > 1e-10) return crF > 0 ? -1 : 1;
+    const eu = getExFn(u), ev = getExFn(v);
+    const cr = eu.nx * ev.ny - eu.ny * ev.nx;
+    return cr > 0n ? -1 : (cr < 0n ? 1 : 0);
+  });
+  const normals = [];
+  for (let m = 0; m < items.length; m++) {
+    const cur = items[m];
+    if (normals.length === 0) {
+      normals.push(cur);
+    } else {
+      const prev = normals[normals.length - 1];
+      const crF = prev.ux * cur.uy - prev.uy * cur.ux;
+      if (Math.abs(crF) > 1e-10) {
+        normals.push(cur);
+      } else {
+        const ep = getExFn(prev), ec = getExFn(cur);
+        if (ep.nx * ec.ny !== ep.ny * ec.nx) normals.push(cur);
+      }
+    }
+  }
+  return normals;
+}
+
+function computeExactYolk(voters, precomputedGrid = null, precomputedPairLines = null) {
+  const grid = precomputedGrid || scalePointsToIntGrid(voters);
+  const { n, coordBound, spread, minX, maxX, minY, maxY, pts } = grid;
+  if (n === 0) return null;
+  if (n === 1) {
+    return { x: pts[0].x, y: pts[0].y, r: 0, spread: 0, cones: [], isCollinear: false, grid };
+  }
+
+  const siteMap = new Map();
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const key = `${p.ix},${p.iy}`;
+    if (!siteMap.has(key)) siteMap.set(key, p);
+  }
+  const sites = Array.from(siteMap.values());
+  const S = sites.length;
+  if (S <= 1 || !(spread > 0)) {
+    return { x: pts[0].x, y: pts[0].y, r: 0, spread: 0, cones: [], isCollinear: false, grid };
+  }
+
+  const thr = Math.ceil(n / 2);
+  const loIdx = thr - 1;
+  const hiIdx = n - thr;
+
+  // Swap directions for median ranks can ONLY occur along pairwise median lines!
+  // For S >= 3, pairLines has O(n) normals instead of O(n^2) total pairs.
+  const pairLines = n >= 3 ? (precomputedPairLines || collectPairwiseMedianLines(grid)) : [];
+  let normals = [];
+  let getEx = item => item.ex;
+
+  if (pairLines.length > 0) {
+    const mlItems = pairLines.map(m => {
+      let nx = m.ia, ny = m.ib;
+      if (ny < 0n || (ny === 0n && nx < 0n)) { nx = -nx; ny = -ny; }
+      const nxF = Number(nx), nyF = Number(ny);
+      const inv = 1 / Math.hypot(nxF, nyF);
+      return { ux: nxF * inv, uy: nyF * inv, ex: { nx, ny } };
+    });
+    normals = buildUpperNormalsFromItems(mlItems, item => item.ex);
+  }
+
+  // Fallback to all site pairs if median lines alone yielded <= 1 distinct normal (e.g. collinear, n=2, or coincident-majority degenerate)
+  if (normals.length <= 1) {
+    const rawNormals = new Array((S * (S - 1)) >> 1);
+    let rIdx = 0;
+    for (let i = 0; i < S; i++) {
+      const si = sites[i];
+      for (let j = i + 1; j < S; j++) {
+        const sj = sites[j];
+        let nxF = -(sj.y - si.y);
+        let nyF = sj.x - si.x;
+        if (nyF < 0 || (nyF === 0 && nxF < 0)) { nxF = -nxF; nyF = -nyF; }
+        const inv = 1 / Math.hypot(nxF, nyF);
+        let ux = nxF * inv, uy = nyF * inv;
+        if (uy < -1e-12 || (Math.abs(uy) <= 1e-12 && ux < 0)) {
+          const ex = getConePairExactBig(si, sj);
+          if (ex.ny === 0n) { ux = 1; uy = 0; }
+          else { ux = -ux; uy = -uy; }
+        }
+        rawNormals[rIdx++] = { si, sj, ux, uy, ex: null };
+      }
+    }
+    getEx = item => {
+      if (!item.ex) item.ex = getConePairExactBig(item.si, item.sj);
+      return item.ex;
+    };
+    normals = buildUpperNormalsFromItems(rawNormals, getEx);
+  }
+
+  // True collinear case: all sites lie on one line
+  if (normals.length === 1) {
+    const ex0 = getEx(normals[0]);
+    const g = gcdBig(ex0.nx, ex0.ny);
+    const u = { nx: ex0.nx / g, ny: ex0.ny / g };
+    const dirX = -u.ny, dirY = u.nx;
+    const sorted = pts.slice().sort((a, b) => {
+      const da = a.ix * dirX + a.iy * dirY;
+      const db = b.ix * dirX + b.iy * dirY;
+      return da < db ? -1 : (da > db ? 1 : 0);
+    });
+    const pLo = sorted[loIdx], pHi = sorted[hiIdx];
+    const cx = 0.5 * (pLo.x + pHi.x), cy = 0.5 * (pLo.y + pHi.y);
+    const r = 0.5 * Math.hypot(pHi.x - pLo.x, pHi.y - pLo.y);
+    return {
+      x: cx,
+      y: cy,
+      r: r < spread * 1e-12 ? 0 : r,
+      spread,
+      cones: [],
+      isCollinear: true,
+      collinearNormal: u,
+      pLo,
+      pHi,
+      pairLines,
+      grid
+    };
+  }
+
+  const K = normals.length;
+  const extNormals = new Array(K + 1);
+  for (let m = 0; m < K; m++) extNormals[m] = normals[m];
+  const e0 = getEx(normals[0]);
+  extNormals[K] = {
+    ux: -normals[0].ux,
+    uy: -normals[0].uy,
+    ex: { nx: -e0.nx, ny: -e0.ny },
+    si: normals[0].si,
+    sj: normals[0].sj
+  };
+
+  const order = new Int32Array(n);
+  const projF = new Float64Array(n);
+  const mergedCones = [];
+  const refScale = spread > 0 ? spread : coordBound;
+  const blockEps = 1e-10 * refScale;
+
+  function checkPivotAcrossSector(ua, ub, cand, targetIdx) {
+    let below = 0, same = 0, above = 0;
+    for (let k = 0; k < n; k++) {
+      const p = pts[k];
+      if (p.ix === cand.ix && p.iy === cand.iy) {
+        same++;
+      } else {
+        const dx = p.x - cand.x, dy = p.y - cand.y;
+        const da = ua.ux * dx + ua.uy * dy;
+        const db = ub.ux * dx + ub.uy * dy;
+        if (da < -blockEps && db < -blockEps) below++;
+        else if (da > blockEps && db > blockEps) above++;
+        else return false;
+      }
+    }
+    return below + same + above === n && below <= targetIdx && targetIdx < below + same;
+  }
+
+  function pushMergedCone(vLo, vHi, u0x, u0y, u1x, u1y) {
+    const last = mergedCones.length > 0 ? mergedCones[mergedCones.length - 1] : null;
+    if (last &&
+        last.vLo.ix === vLo.ix && last.vLo.iy === vLo.iy &&
+        last.vHi.ix === vHi.ix && last.vHi.iy === vHi.iy &&
+        (last.u0x * u1y - last.u0y * u1x) > 1e-6 &&
+        (last.u0x * u1x + last.u0y * u1y) > 0.05) {
+      last.u1x = u1x;
+      last.u1y = u1y;
+    } else {
+      mergedCones.push({ vLo, vHi, u0x, u0y, u1x, u1y });
+    }
+  }
+
+  function buildConesRange(aIdx, bIdx) {
+    const ua = extNormals[aIdx], ub = extNormals[bIdx];
+    const span = bIdx - aIdx;
+    if (span === 1) {
+      const n0 = getEx(ua);
+      const n1 = bIdx === K ? extNormals[K].ex : getEx(ub);
+      const l0 = (n0.nx < 0n ? -n0.nx : n0.nx) + (n0.ny < 0n ? -n0.ny : n0.ny);
+      const l1 = (n1.nx < 0n ? -n1.nx : n1.nx) + (n1.ny < 0n ? -n1.ny : n1.ny);
+      const midX = n0.nx * l1 + n1.nx * l0;
+      const midY = n0.ny * l1 + n1.ny * l0;
+      const mxf = Number(midX), myf = Number(midY);
+      const mLen = Math.hypot(mxf, myf);
+      const uxF = mLen > 0 ? mxf / mLen : NaN;
+      const uyF = mLen > 0 ? myf / mLen : NaN;
+      const [vLo, vHi] = certifiedPivotForNormal(pts, order, projF, loIdx, hiIdx, uxF, uyF, midX, midY, refScale);
+      pushMergedCone(vLo, vHi, ua.ux, ua.uy, ub.ux, ub.uy);
+      return;
+    }
+
+    if ((ua.ux * ub.uy - ua.uy * ub.ux) > 1e-6 && (ua.ux * ub.ux + ua.uy * ub.uy) > 0.1) {
+      let mx = ua.ux + ub.ux, my = ua.uy + ub.uy;
+      const ml = Math.hypot(mx, my);
+      if (ml > 0) {
+        mx /= ml; my /= ml;
+        for (let k = 0; k < n; k++) {
+          order[k] = k;
+          projF[k] = mx * pts[k].x + my * pts[k].y;
+        }
+        quickselectOrder(order, projF, 0, n - 1, loIdx);
+        const candLo = pts[order[loIdx]];
+        let candHi = candLo;
+        if (hiIdx !== loIdx) {
+          quickselectOrder(order, projF, loIdx + 1, n - 1, hiIdx);
+          candHi = pts[order[hiIdx]];
+        }
+        if (checkPivotAcrossSector(ua, ub, candLo, loIdx) &&
+            (hiIdx === loIdx || checkPivotAcrossSector(ua, ub, candHi, hiIdx))) {
+          pushMergedCone(candLo, candHi, ua.ux, ua.uy, ub.ux, ub.uy);
+          return;
+        }
+      }
+    }
+
+    const mid = (aIdx + bIdx) >> 1;
+    buildConesRange(aIdx, mid);
+    buildConesRange(mid, bIdx);
+  }
+
+  buildConesRange(0, K);
+
+  const evalPoint = (x, y) => {
+    let bestR = -1, gx = 0, gy = 0;
+    for (let m = 0; m < mergedCones.length; m++) {
+      const c = mergedCones[m];
+      const evalPivot = v => {
+        const wx = x - v.x, wy = y - v.y;
+        const c0 = c.u0x * wy - c.u0y * wx;
+        const c1 = wx * c.u1y - wy * c.u1x;
+        if ((c0 >= 0 && c1 >= 0) || (c0 <= 0 && c1 <= 0)) {
+          const d = Math.hypot(wx, wy);
+          if (d > bestR) {
+            bestR = d;
+            if (d > 0) { gx = wx / d; gy = wy / d; }
+            else { gx = c.u0x; gy = c.u0y; }
+          }
+        } else {
+          const s0 = c.u0x * wx + c.u0y * wy;
+          const a0 = Math.abs(s0);
+          if (a0 > bestR) {
+            bestR = a0;
+            const sgn = s0 >= 0 ? 1 : -1;
+            gx = sgn * c.u0x; gy = sgn * c.u0y;
+          }
+          const s1 = c.u1x * wx + c.u1y * wy;
+          const a1 = Math.abs(s1);
+          if (a1 > bestR) {
+            bestR = a1;
+            const sgn = s1 >= 0 ? 1 : -1;
+            gx = sgn * c.u1x; gy = sgn * c.u1y;
+          }
+        }
+      };
+      evalPivot(c.vLo);
+      if (c.vHi !== c.vLo) evalPivot(c.vHi);
+    }
+    return { r: Math.max(0, bestR), gx, gy };
+  };
+
+  let cx = 0.5 * (minX + maxX), cy = 0.5 * (minY + maxY);
+  const R0 = spread;
+  let p00 = R0 * R0, p01 = 0, p11 = R0 * R0;
+  let bestX = cx, bestY = cy, bestR = Infinity;
+
+  const tested = new Set();
+  for (let m = 0; m < mergedCones.length; m++) {
+    const c = mergedCones[m];
+    if (!tested.has(c.vLo.idx)) {
+      tested.add(c.vLo.idx);
+      const ev = evalPoint(c.vLo.x, c.vLo.y);
+      if (ev.r < bestR) { bestR = ev.r; bestX = c.vLo.x; bestY = c.vLo.y; }
+    }
+    if (c.vHi !== c.vLo && !tested.has(c.vHi.idx)) {
+      tested.add(c.vHi.idx);
+      const ev = evalPoint(c.vHi.x, c.vHi.y);
+      if (ev.r < bestR) { bestR = ev.r; bestX = c.vHi.x; bestY = c.vHi.y; }
+    }
+  }
+
+  for (let it = 0; it < 280; it++) {
+    const ev = evalPoint(cx, cy);
+    if (ev.r < bestR) {
+      bestR = ev.r; bestX = cx; bestY = cy;
+    }
+    const pgx = p00 * ev.gx + p01 * ev.gy;
+    const pgy = p01 * ev.gx + p11 * ev.gy;
+    const gtPg = ev.gx * pgx + ev.gy * pgy;
+    if (!(gtPg > 0)) break;
+    const norm = Math.sqrt(gtPg);
+    cx -= (1 / 3) * pgx / norm;
+    cy -= (1 / 3) * pgy / norm;
+    const scaleStep = (2 / 3) / gtPg;
+    p00 = (4 / 3) * (p00 - scaleStep * pgx * pgx);
+    p01 = (4 / 3) * (p01 - scaleStep * pgx * pgy);
+    p11 = (4 / 3) * (p11 - scaleStep * pgy * pgy);
+  }
+
+  return {
+    x: bestX,
+    y: bestY,
+    r: bestR < spread * 1e-12 ? 0 : bestR,
+    spread,
+    cones: mergedCones,
+    isCollinear: false,
+    pairLines,
+    grid
+  };
+}
+
+function isMedianLineExactQ(votersOrPts, a, b, c, preScale = null) {
+  const isScaled = votersOrPts.length > 0 && typeof votersOrPts[0].ix === 'bigint';
+  let scale = typeof preScale === 'bigint'
+    ? preScale
+    : (isScaled && typeof votersOrPts.scale === 'bigint' ? votersOrPts.scale : 1n);
+  let pts = votersOrPts;
+  if (!isScaled) {
+    const grid = scalePointsToIntGrid(votersOrPts);
+    scale = grid.scale;
+    pts = grid.pts;
+  }
+  const n = pts.length;
+  if (n === 0) return false;
+  const aQ = Frac.toFrac(a), bQ = Frac.toFrac(b), cQ = Frac.toFrac(c);
+  if (aQ.n === 0n && bQ.n === 0n) return false;
+  const thr = Math.ceil(n / 2);
+  let lcmD = lcmBig(lcmBig(aQ.d, bQ.d), cQ.d);
+  const ia = (aQ.n * lcmD) / aQ.d;
+  const ib = (bQ.n * lcmD) / bQ.d;
+  const ic = (cQ.n * lcmD) / cQ.d * scale;
+  let nP = 0, nN = 0;
+  for (let k = 0; k < n; k++) {
+    const d = ia * pts[k].ix + ib * pts[k].iy + ic;
+    if (d >= 0n) nP++;
+    if (d <= 0n) nN++;
+  }
+  return nP >= thr && nN >= thr;
+}
+
+function computeMedianLines(voters, yolk = null) {
+  const grid = (yolk && yolk.grid && yolk.grid.n === voters.length) ? yolk.grid : scalePointsToIntGrid(voters);
+  const { n, scale, spread, pts } = grid;
+  if (n < 3) return [];
+  const lines = (yolk && Array.isArray(yolk.pairLines)) ? yolk.pairLines.slice() : collectPairwiseMedianLines(grid);
+  const distRef = Math.max(yolk && yolk.r > 0 ? yolk.r : 0, spread * 1e-6, 1e-30);
+
+  const addNonLimitingExactQ = (aQ, bQ, vi) => {
+    if (aQ.n === 0n && bQ.n === 0n) return;
+    const vxQ = pts[vi].xQ, vyQ = pts[vi].yQ;
+    const cQ = Frac.neg(Frac.add(Frac.mul(aQ, vxQ), Frac.mul(bQ, vyQ)));
+    if (!isMedianLineExactQ(pts, aQ, bQ, cQ, scale)) return;
+
+    const af = Frac.toNumber(aQ), bf = Frac.toNumber(bQ);
+    const len = Math.hypot(af, bf);
+    if (!(len > 0)) return;
+    let ua = af / len, ub = bf / len;
+    if (ua < 0 || (Math.abs(ua) <= 1e-15 && ub < 0)) {
+      ua = -ua; ub = -ub;
+    }
+    const uc = -(ua * pts[vi].x + ub * pts[vi].y);
+    for (let k = 0; k < lines.length; k++) {
+      const m = lines[k];
+      let ma = m.a, mb = m.b, mc = m.c;
+      if (ma < 0 || (Math.abs(ma) <= 1e-15 && mb < 0)) { ma = -ma; mb = -mb; mc = -mc; }
+      if (Math.hypot(ma - ua, mb - ub) < 1e-5 && Math.abs(ma * pts[vi].x + mb * pts[vi].y + mc) <= 1e-5 * distRef) return;
+    }
+    lines.push({ a: ua, b: ub, c: uc, aQ, bQ, cQ, vi, vj: vi, nonLimiting: true });
+  };
+
+  if (yolk && yolk.isCollinear && yolk.collinearNormal) {
+    // Tangent axis orthogonal to all voters passes through median pivot(s)
+    const aQ = Frac.make(-yolk.collinearNormal.ny, 1n);
+    const bQ = Frac.make(yolk.collinearNormal.nx, 1n);
+    if (yolk.pLo) addNonLimitingExactQ(aQ, bQ, yolk.pLo.idx);
+    if (yolk.pHi && yolk.pHi.idx !== yolk.pLo.idx) {
+      addNonLimitingExactQ(aQ, bQ, yolk.pHi.idx);
+    }
+  } else if (yolk && yolk.r > 0) {
+    // Stone-Tovey non-limiting binding tangent lines pivoting on a single voter
+    const yxQ = Frac.fromNumber(yolk.x), yyQ = Frac.fromNumber(yolk.y);
+    const candTol = Math.max(yolk.r * 5e-4, spread * 1e-8);
+    for (let vi = 0; vi < n; vi++) {
+      const d = Math.hypot(yolk.x - pts[vi].x, yolk.y - pts[vi].y);
+      if (d > 0 && Math.abs(d - yolk.r) <= candTol) {
+        addNonLimitingExactQ(Frac.sub(yxQ, pts[vi].xQ), Frac.sub(yyQ, pts[vi].yQ), vi);
+      }
+    }
+  }
+
+  return lines;
+}
+
+function isBindingLine(m, yolk) {
+  if (!yolk || !m) return false;
+  const dist = Math.abs(m.a * yolk.x + m.b * yolk.y + m.c);
+  const spread = typeof yolk.spread === 'number' && yolk.spread > 0
+    ? yolk.spread
+    : Math.max(1e-30, Math.hypot(yolk.x, yolk.y));
+  const tol = yolk.r === 0 ? spread * 1e-8 : Math.max(yolk.r * 2e-5, spread * 1e-10);
+  return Math.abs(dist - yolk.r) <= tol;
+}
+
+function computeWinsetBounds(yolk, sq) {
+  if (!yolk || !sq) return null;
+  const distSQ = Math.hypot(sq.x - yolk.x, sq.y - yolk.y);
+  return {
+    distSQ,
+    inner: Math.max(0, distSQ - 2 * yolk.r),
+    outer: distSQ + 2 * yolk.r
+  };
+}
+
+function passesMajority2DQ(voters, proposal, sq) {
+  const n = voters ? voters.length : 0;
+  if (n === 0 || !sq) return false;
+  const q = Math.floor(n / 2) + 1;
+  const yx = Frac.toFrac(proposal.x), yy = Frac.toFrac(proposal.y);
+  const sx = Frac.toFrac(sq.x), sy = Frac.toFrac(sq.y);
+  let votes = 0;
+  for (let i = 0; i < n; i++) {
+    const vx = Frac.toFrac(voters[i].x), vy = Frac.toFrac(voters[i].y);
+    const dyx = Frac.sub(yx, vx), dyy = Frac.sub(yy, vy);
+    const dsx = Frac.sub(sx, vx), dsy = Frac.sub(sy, vy);
+    const dy2 = Frac.add(Frac.mul(dyx, dyx), Frac.mul(dyy, dyy));
+    const ds2 = Frac.add(Frac.mul(dsx, dsx), Frac.mul(dsy, dsy));
+    if (Frac.lt(dy2, ds2)) votes++;
+  }
+  return votes >= q;
+}
+
+function getMedianLines(vt) {
+  return computeMedianLines(vt, computeExactYolk(vt));
+}
+
+function getYolk(vt, _ml) {
+  return computeExactYolk(vt);
+}
+
+window.YolkMath = Object.freeze({
+  Frac: Object.freeze(Frac),
+  gcdBig,
+  lcmBig,
+  ptFromNum,
+  computeExactYolk,
+  computeMedianLines,
+  isMedianLineExactQ,
+  isBindingLine,
+  computeWinsetBounds,
+  passesMajority2DQ,
+  getMedianLines,
+  getYolk
+});
+
+// ============================================================================
+// Module C: UI State, Caching & SVG Interaction
+// ============================================================================
+let nextId = 10;
+let voters = PRESET.map((p,i) => ({...p, id: i+1}));
+let sq = null;
+let mode = "voter";
+let showMedian = true, showYolk = true, showWinSet = true, showBindingOnly = false;
+let dragging = null;
+let dragMoved = false;
+let suppressNextClick = false;
+let pendingClick = null; // first click of a pair, {x, y}
+
+let cachedGeom = { key: null, ml: [], yolk: null, bindSet: new Set() };
+
+function getVoterKey(vt) {
+  let s = String(vt.length);
+  for (let i = 0; i < vt.length; i++) {
+    s += `|${vt[i].x},${vt[i].y}`;
+  }
+  return s;
+}
+
+function getCachedGeometry(vt) {
+  const key = getVoterKey(vt);
+  if (cachedGeom.key === key) return cachedGeom;
+  const yolk = computeExactYolk(vt);
+  const ml = computeMedianLines(vt, yolk);
+  const bindSet = new Set();
+  if (yolk) {
+    for (let i = 0; i < ml.length; i++) {
+      if (isBindingLine(ml[i], yolk)) bindSet.add(i);
+    }
+  }
+  cachedGeom = { key, ml, yolk, bindSet };
+  return cachedGeom;
+}
+
+const svg = document.getElementById("svg");
+const ns = "http://www.w3.org/2000/svg";
+
+function clipLine(a,b,c) {
+  const pts = [];
+  if (Math.abs(b)>1e-10) {
+    const y0=-c/b; if(y0>=-1&&y0<=H+1) pts.push([0,y0]);
+    const yW=-(a*W+c)/b; if(yW>=-1&&yW<=H+1) pts.push([W,yW]);
+  }
+  if (Math.abs(a)>1e-10) {
+    const x0=-c/a; if(x0>=-1&&x0<=W+1) pts.push([x0,0]);
+    const xH=-(b*H+c)/a; if(xH>=-1&&xH<=W+1) pts.push([xH,H]);
+  }
+  const u = [];
+  for (const p of pts) { if(!u.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<0.5)) u.push(p); }
+  return u.length >= 2 ? [u[0],u[1]] : null;
+}
+
+// ─── Rendering ──────────────────────────────────────────────────
+function el(tag, attrs) {
+  const e = document.createElementNS(ns, tag);
+  for (const [k,v] of Object.entries(attrs||{})) e.setAttribute(k,v);
+  return e;
+}
+
+function render() {
+  svg.innerHTML = "";
+  const n = voters.length;
+  const vR = n<=10?10:n<=25?7:n<=50?5:3.5;
+  const showLbl = n <= 20;
+
+  // Grid
+  for (let x=0;x<=W;x+=40) svg.appendChild(el("line",{x1:x,y1:0,x2:x,y2:H,stroke:"#e8e6e0","stroke-width":"0.5"}));
+  for (let y=0;y<=H;y+=40) svg.appendChild(el("line",{x1:0,y1:y,x2:W,y2:y,stroke:"#e8e6e0","stroke-width":"0.5"}));
+
+  const geom = getCachedGeometry(voters);
+  const ml = geom.ml;
+  const yolk = geom.yolk;
+  const bindSet = geom.bindSet;
+
+  const bounds = (yolk && sq) ? computeWinsetBounds(yolk, sq) : null;
+  const distSQ = bounds ? bounds.distSQ : null;
+  const winI = bounds ? bounds.inner : null;
+  const winO = bounds ? bounds.outer : null;
+
+  if (showWinSet && yolk && sq) {
+    if (winO > 0) svg.appendChild(el("circle",{cx:yolk.x,cy:yolk.y,r:winO,fill:"rgba(39,174,96,0.08)",stroke:"#27ae60","stroke-width":"1.5","stroke-dasharray":"6,4"}));
+    if (winI > 0) svg.appendChild(el("circle",{cx:yolk.x,cy:yolk.y,r:winI,fill:"rgba(39,174,96,0.22)",stroke:"#27ae60","stroke-width":"1.5"}));
+    if (winO > 30) { const t=el("text",{x:yolk.x+winO-4,y:yolk.y-6,"font-size":"9",fill:"#27ae60","text-anchor":"end","font-family":"'Courier New', monospace","font-weight":"500"}); t.textContent="d+2r"; svg.appendChild(t); }
+    if (winI > 30) { const t=el("text",{x:yolk.x+winI-4,y:yolk.y+12,"font-size":"9",fill:"#27ae60","text-anchor":"end","font-family":"'Courier New', monospace","font-weight":"500"}); t.textContent="d−2r"; svg.appendChild(t); }
+  }
+
+  if (showYolk && yolk && yolk.r > 0) {
+    svg.appendChild(el("circle",{cx:yolk.x,cy:yolk.y,r:yolk.r,fill:"rgba(227,158,57,0.12)",stroke:"#d4872e","stroke-width":"2"}));
+  }
+
+  if (showMedian) {
+    const cap = 600;
+    let toRender = [];
+    if (showBindingOnly) { ml.forEach((m,i)=>{if(bindSet.has(i))toRender.push({m,i});}); }
+    else if (ml.length <= cap) { toRender = ml.map((m,i)=>({m,i})); }
+    else { const step = Math.ceil(ml.length/cap); ml.forEach((m,i)=>{if(i%step===0||bindSet.has(i))toRender.push({m,i});}); }
+    const tooMany = ml.length > cap && !showBindingOnly;
+    document.getElementById("sampledNote").style.display = tooMany ? "block" : "none";
+    if (tooMany) document.getElementById("sampledNote").textContent = `Showing sampled subset (${toRender.length} of ${ml.length})`;
+
+    for (const {m, i} of toRender) {
+      const seg = clipLine(m.a, m.b, m.c);
+      if (!seg) continue;
+      const bind = bindSet.has(i);
+      svg.appendChild(el("line",{
+        x1:seg[0][0],y1:seg[0][1],x2:seg[1][0],y2:seg[1][1],
+        stroke: bind?"#6b4d8a":"#9b8bb4",
+        "stroke-width": bind?"1.6":"0.9",
+        opacity: bind?"0.8":(n>30?"0.15":"0.35")
+      }));
+    }
+  } else {
+    document.getElementById("sampledNote").style.display = "none";
+  }
+
+  if (showYolk && yolk) {
+    svg.appendChild(el("circle",{cx:yolk.x,cy:yolk.y,r:4,fill:"#c06a10",stroke:"#fff","stroke-width":"1.5"}));
+    const t=el("text",{x:yolk.x+8,y:yolk.y-8,"font-size":"12","font-weight":"600",fill:"#c06a10","font-family":"'Courier New', monospace"}); t.textContent="Y"; svg.appendChild(t);
+  }
+
+  if (sq) {
+    const r=el("rect",{x:sq.x-7,y:sq.y-7,width:14,height:14,transform:`rotate(45 ${sq.x} ${sq.y})`,fill:"#c0392b",stroke:"#fff","stroke-width":"1.5"});
+    r.style.cursor="grab"; svg.appendChild(r);
+    const t=el("text",{x:sq.x+12,y:sq.y-8,"font-size":"12","font-weight":"600",fill:"#922b21","font-family":"'Courier New', monospace"}); t.textContent="SQ"; svg.appendChild(t);
+    if (showYolk && yolk) svg.appendChild(el("line",{x1:yolk.x,y1:yolk.y,x2:sq.x,y2:sq.y,stroke:"#c0392b","stroke-width":"1","stroke-dasharray":"3,3",opacity:"0.5"}));
+  }
+
+  for (let i = 0; i < voters.length; i++) {
+    const v = voters[i];
+    svg.appendChild(el("circle",{cx:v.x,cy:v.y,r:vR,fill:"#2d4a7a",stroke:"#1a2d4d","stroke-width":vR>5?"1.5":"0.8"}));
+    if (showLbl) {
+      const t=el("text",{x:v.x,y:v.y+1,"text-anchor":"middle","dominant-baseline":"middle","font-size":vR>7?"10":"8","font-weight":"700",fill:"#fff","font-family":"'Courier New', monospace","pointer-events":"none"});
+      t.textContent=i+1; svg.appendChild(t);
+    }
+  }
+
+  // Ghost dot for pending first click
+  if (pendingClick) {
+    svg.appendChild(el("circle",{cx:pendingClick.x,cy:pendingClick.y,r:vR,fill:"#2d4a7a",stroke:"#1a2d4d","stroke-width":vR>5?"1.5":"0.8",opacity:"0.35"}));
+    svg.appendChild(el("circle",{cx:pendingClick.x,cy:pendingClick.y,r:vR+8,fill:"none",stroke:"#2d4a7a","stroke-width":"1","stroke-dasharray":"4,3",opacity:"0.4"}));
+  }
+
+  // Info panel
+  let info = `<div class="mono"><div><span class="lbl">n = </span>${voters.length} voters</div>`;
+  info += `<div><span class="lbl">median lines: </span>${ml.length}`;
+  if (showBindingOnly) info += ` <span class="lbl">(${bindSet.size} binding)</span>`;
+  info += `</div>`;
+  if (yolk) {
+    info += `<div class="divider"><span style="color:#c06a10;font-weight:600">Yolk</span></div>`;
+    info += `<div><span class="lbl">center: </span>(${yolk.x.toFixed(1)}, ${yolk.y.toFixed(1)})</div>`;
+    info += `<div><span class="lbl">radius r = </span>${yolk.r.toFixed(2)}</div>`;
+  }
+  if (sq && yolk) {
+    info += `<div class="divider"><span style="color:#c0392b;font-weight:600">Win-set bounds</span></div>`;
+    info += `<div><span class="lbl">d(Y, SQ) = </span>${distSQ.toFixed(1)}</div>`;
+    info += `<div><span class="lbl">inner (guaranteed): </span>d − 2r = ${winI.toFixed(1)}</div>`;
+    info += `<div><span class="lbl">outer (upper bound): </span>d + 2r = ${winO.toFixed(1)}</div>`;
+  }
+  info += `</div>`;
+  document.getElementById("infoPanel").innerHTML = info;
+  document.getElementById("counter").textContent = `${voters.length} / ${MAX} voters`;
+}
+
+// ─── SVG coordinate helper ──────────────────────────────────────
+function svgPt(e) {
+  const rect = svg.getBoundingClientRect();
+  if (!(rect && rect.width > 0 && rect.height > 0)) return null;
+  return {
+    x: Math.max(0, Math.min(W, ((e.clientX - rect.left) / rect.width) * W)),
+    y: Math.max(0, Math.min(H, ((e.clientY - rect.top) / rect.height) * H))
+  };
+}
+
+// ─── Interaction ────────────────────────────────────────────────
+svg.addEventListener("mousedown", e => {
+  if (e.button !== 0) return;
+  const pt = svgPt(e);
+  if (!pt) return;
+  const vR = voters.length<=10?10:voters.length<=25?7:voters.length<=50?5:3.5;
+  for (const v of voters) {
+    if (Math.hypot(pt.x-v.x,pt.y-v.y)<vR+4) {
+      dragging=v.id; dragMoved=false; e.preventDefault(); return;
+    }
+  }
+  if (sq && Math.hypot(pt.x-sq.x,pt.y-sq.y)<14) {
+    dragging="sq"; dragMoved=false; e.preventDefault();
+  }
+});
+
+svg.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  const pt = svgPt(e);
+  if (!pt) return;
+  dragMoved = true;
+  const cx = Math.max(10,Math.min(W-10,pt.x)), cy = Math.max(10,Math.min(H-10,pt.y));
+  if (dragging==="sq") sq={x:cx,y:cy};
+  else { const v=voters.find(v=>v.id===dragging); if(v){v.x=cx;v.y=cy;} }
+  render();
+});
+
+function finishDrag() {
+  if (dragging !== null && dragMoved) suppressNextClick = true;
+  dragging = null;
+  dragMoved = false;
+}
+svg.addEventListener("mouseup", finishDrag);
+svg.addEventListener("mouseleave", finishDrag);
+
+// Click: two-click pair placement
+svg.addEventListener("click", e => {
+  if (suppressNextClick) { suppressNextClick = false; return; }
+  if (dragging) return;
+  const pt = svgPt(e);
+  if (!pt) return;
+  const vR = voters.length<=10?10:voters.length<=25?7:voters.length<=50?5:3.5;
+  for (const v of voters) { if (Math.hypot(pt.x-v.x,pt.y-v.y)<vR+6) return; }
+  if (sq && Math.hypot(pt.x-sq.x,pt.y-sq.y)<14) return;
+
+  if (mode==="voter") {
+    if (voters.length + 2 > MAX) return;
+    if (!pendingClick) {
+      // First click: store position, show ghost
+      pendingClick = { x: pt.x, y: pt.y };
+      render();
+    } else {
+      // Second click: place both voters
+      voters.push({x:pendingClick.x, y:pendingClick.y, id:++nextId});
+      voters.push({x:pt.x, y:pt.y, id:++nextId});
+      pendingClick = null;
+      render();
+    }
+  } else {
+    sq = {x:pt.x, y:pt.y};
+    render();
+  }
+});
+
+// Double-click: remove a PAIR (clicked voter + its nearest neighbor)
+svg.addEventListener("dblclick", e => {
+  pendingClick = null; // cancel any pending add
+  suppressNextClick = false;
+  const pt = svgPt(e);
+  if (!pt) return;
+  if (sq && Math.hypot(pt.x-sq.x,pt.y-sq.y)<14) { sq=null; render(); return; }
+  if (voters.length <= 3) return; // minimum 3
+  const vR = voters.length<=10?10:voters.length<=25?7:voters.length<=50?5:3.5;
+  const hitIdx = voters.findIndex(v=>Math.hypot(pt.x-v.x,pt.y-v.y)<vR+6);
+  if (hitIdx < 0) return;
+
+  const hit = voters[hitIdx];
+  // Find nearest neighbor to the clicked voter
+  let nearIdx = -1, nearDist = Infinity;
+  for (let i = 0; i < voters.length; i++) {
+    if (i === hitIdx) continue;
+    const d = Math.hypot(voters[i].x - hit.x, voters[i].y - hit.y);
+    if (d < nearDist) { nearDist = d; nearIdx = i; }
+  }
+
+  // Remove both (remove higher index first to avoid shifting)
+  const toRemove = [hitIdx, nearIdx].sort((a,b) => b-a);
+  for (const idx of toRemove) voters.splice(idx, 1);
+  render();
+});
+
+// ─── Controls ───────────────────────────────────────────────────
+const slider = document.getElementById("slider");
+const numInput = document.getElementById("numInput");
+const btnGen = document.getElementById("btnGen");
+
+function forceOdd(val) { val = Math.max(3, Math.min(MAX, Math.round(val))); if (val % 2 === 0) val--; return val; }
+
+function syncGen(val) {
+  val = forceOdd(val);
+  slider.value = val; numInput.value = val;
+  btnGen.textContent = `Generate ${val} random voters`;
+}
+slider.addEventListener("input", () => syncGen(parseInt(slider.value)));
+numInput.addEventListener("input", () => { const v=parseInt(numInput.value); if(!isNaN(v)) syncGen(v); });
+numInput.addEventListener("blur", () => syncGen(parseInt(numInput.value)||21));
+
+btnGen.addEventListener("click", () => {
+  const count = forceOdd(parseInt(numInput.value)||21);
+  const pad = 40;
+  voters = [];
+  for (let i=0;i<count;i++) voters.push({x:pad+Math.random()*(W-2*pad), y:pad+Math.random()*(H-2*pad), id:++nextId});
+  sq = null; pendingClick = null; render();
+});
+
+document.getElementById("modeVoter").addEventListener("click", () => {
+  mode="voter"; pendingClick = null; document.getElementById("modeVoter").classList.add("active"); document.getElementById("modeSQ").classList.remove("active");
+  svg.style.cursor = "crosshair";
+});
+document.getElementById("modeSQ").addEventListener("click", () => {
+  mode="sq"; pendingClick = null; document.getElementById("modeSQ").classList.add("active"); document.getElementById("modeVoter").classList.remove("active");
+  svg.style.cursor = "pointer";
+});
+
+function toggleLayer(id, boxId, getter, setter) {
+  document.getElementById(id).addEventListener("click", () => {
+    setter(); const on = getter();
+    document.getElementById(boxId).style.background = on ? document.getElementById(boxId).style.borderColor : "transparent";
+    render();
+  });
+}
+
+toggleLayer("togMedian","boxMedian",()=>showMedian,()=>{showMedian=!showMedian;
+  document.getElementById("bindingRow").style.display=showMedian?"flex":"none";});
+toggleLayer("togYolk","boxYolk",()=>showYolk,()=>{showYolk=!showYolk;});
+toggleLayer("togWin","boxWin",()=>showWinSet,()=>{showWinSet=!showWinSet;});
+
+document.getElementById("chkBinding").addEventListener("change", e => { showBindingOnly=e.target.checked; render(); });
+
+document.getElementById("btnReset").addEventListener("click", () => {
+  voters = PRESET.map((p,i)=>({...p,id:i+1})); sq=null; pendingClick=null; nextId=10; render();
+});
+
+// ESC cancels pending first click
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && pendingClick) { pendingClick = null; render(); }
+});
+
+// ─── Init ───────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>

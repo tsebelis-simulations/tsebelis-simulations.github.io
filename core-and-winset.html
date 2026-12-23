@@ -1,0 +1,3109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Core, Winset, and Yolk of an Institution</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f5f4f0;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #1a1a1a;
+    line-height: 1.4;
+  }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  .page { max-width: 1280px; margin: 0 auto; padding: 18px 22px; }
+  header {
+    border-bottom: 2px solid #1d4ed8;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  header h1 { font-size: 22px; font-weight: bold; margin: 0; }
+  header .subtitle { margin: 3px 0 0; font-style: italic; color: #555; font-size: 14px; }
+  .main { display: flex; gap: 18px; align-items: flex-start; }
+  .canvas-wrap { flex: 1; min-width: 420px; }
+  @media (min-width: 920px) {
+    .canvas-wrap { position: sticky; top: 16px; }
+  }
+  .status-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid #e0ddd6;
+    border-radius: 6px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-family: 'Courier New', monospace;
+  }
+  .status-banner-bodies { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .body-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border: 1px solid #d5d2ca;
+    border-radius: 999px;
+    background: #faf9f6;
+    color: #333;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .body-pill:hover { background: #f0eee8; }
+  .body-pill.active { font-weight: bold; background: #fff; box-shadow: 0 0 0 1px currentColor inset; }
+  .body-pill.p0.active { color: #1d4ed8; border-color: #1d4ed8; }
+  .body-pill.p1.active { color: #c2410c; border-color: #c2410c; }
+  .body-pill.p2.active { color: #0f766e; border-color: #0f766e; }
+  .body-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .status-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: bold;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .status-pill.stable { background: rgba(29, 138, 74, 0.12); color: #166534; border: 1px solid rgba(29, 138, 74, 0.35); }
+  .status-pill.unstable { background: rgba(192, 57, 43, 0.10); color: #991b1b; border: 1px solid rgba(192, 57, 43, 0.32); }
+  .add-mode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 11px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+  }
+  .add-mode-bar.p0 { background: #1d4ed8; }
+  .add-mode-bar.p1 { background: #c2410c; }
+  .add-mode-bar.p2 { background: #0f766e; }
+  .add-mode-done {
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .add-mode-done:hover { background: rgba(255, 255, 255, 0.28); }
+  #canvas {
+    width: 100%;
+    height: auto;
+    background: #faf9f6;
+    border: 1px solid #e0ddd6;
+    border-radius: 6px;
+    cursor: crosshair;
+    display: block;
+    user-select: none;
+    overflow: hidden;
+  }
+  .help {
+    margin-top: 6px;
+    font-size: 11px;
+    color: #777;
+    font-style: italic;
+    text-align: center;
+    font-family: 'Courier New', monospace;
+  }
+  .controls { flex: 0 0 348px; display: flex; flex-direction: column; gap: 12px; }
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #888;
+    margin: 0 0 5px;
+    font-family: 'Courier New', monospace;
+  }
+  .section-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .section-row .section-label { margin-bottom: 0; }
+  .link-btn {
+    background: none;
+    border: 1px solid #d5d2ca;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-family: 'Courier New', monospace;
+    font-size: 10px;
+    color: #555;
+    cursor: pointer;
+  }
+  .link-btn:hover { background: #efeee9; }
+  .card { background: #fff; border: 1px solid #e0ddd6; border-radius: 6px; padding: 11px 12px; }
+  .player-card { border-left-width: 4px; margin-bottom: 8px; }
+  .player-card:last-child { margin-bottom: 0; }
+  .player-card.p0 { border-left-color: #1d4ed8; }
+  .player-card.p1 { border-left-color: #c2410c; }
+  .player-card.p2 { border-left-color: #0f766e; }
+  .player-card.focused { box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08); }
+  .player-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; gap: 8px; }
+  .player-header strong { font-size: 13px; }
+  .player-stats { font-family: 'Courier New', monospace; font-size: 11px; color: #555; white-space: nowrap; }
+  .seg { display: flex; margin: 5px 0; }
+  .seg button {
+    flex: 1;
+    padding: 5px 2px;
+    border: 1px solid #ccc;
+    background: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    color: #333;
+  }
+  .seg button:not(:first-child) { border-left: none; }
+  .seg button:first-child { border-radius: 4px 0 0 4px; }
+  .seg button:last-child { border-radius: 0 4px 4px 0; }
+  .seg button.active { background: #1d4ed8; color: #fff; border-color: #1e3a8a; font-weight: bold; }
+  .seg.p0 button.active { background: #1d4ed8; border-color: #1e3a8a; }
+  .seg.p1 button.active { background: #c2410c; border-color: #9a3412; }
+  .seg.p2 button.active { background: #0f766e; border-color: #115e59; }
+  .player-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .player-tabs button {
+    flex: 1;
+    padding: 6px 5px;
+    border: 1px solid #ccc;
+    background: #faf9f6;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    border-radius: 4px;
+    color: #333;
+    line-height: 1.25;
+  }
+  .player-tabs button.active { color: #fff; font-weight: bold; }
+  .player-tabs button.p0.active { background: #1d4ed8; border-color: #1e3a8a; }
+  .player-tabs button.p1.active { background: #c2410c; border-color: #9a3412; }
+  .player-tabs button.p2.active { background: #0f766e; border-color: #115e59; }
+  .card-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .add-toggle {
+    flex: 1.3;
+    padding: 6px 7px;
+    border: 1px solid #ccc;
+    background: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    border-radius: 4px;
+    color: #333;
+  }
+  .add-toggle.active.p0 { background: #1d4ed8; color: #fff; border-color: #1e3a8a; font-weight: bold; }
+  .add-toggle.active.p1 { background: #c2410c; color: #fff; border-color: #9a3412; font-weight: bold; }
+  .add-toggle.active.p2 { background: #0f766e; color: #fff; border-color: #115e59; font-weight: bold; }
+  .field { display: flex; align-items: center; gap: 5px; font-size: 11px; margin: 6px 0; }
+  .field label { color: #666; font-family: 'Courier New', monospace; width: 54px; flex-shrink: 0; }
+  .field input[type="range"] { flex: 1; min-width: 0; }
+  .field input[type="number"] {
+    width: 40px;
+    padding: 3px 2px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    text-align: center;
+  }
+  .step-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid #ccc;
+    background: #faf9f6;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1;
+    color: #333;
+    flex-shrink: 0;
+  }
+  .step-btn:hover:not(:disabled) { background: #eae8e1; }
+  .step-btn:disabled { opacity: 0.35; cursor: default; }
+  .mini-note { margin: -2px 0 6px 59px; font-family: 'Courier New', monospace; font-size: 10px; color: #777; }
+  .gen-btn {
+    flex: 1;
+    padding: 6px 7px;
+    border: 1px solid #ccc;
+    background: #f9f9f9;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    border-radius: 4px;
+    color: #555;
+  }
+  .gen-btn:hover, .reset-btn:hover, .add-toggle:not(.active):hover { background: #efeee9; }
+  .layer-group-title {
+    font-family: 'Courier New', monospace;
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #999;
+    margin: 7px 0 3px;
+    padding-top: 6px;
+    border-top: 1px solid #f0eee8;
+  }
+  .layer-group-title:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+  .layer-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2.5px 0; font-size: 12px; user-select: none; }
+  .layer-toggle input { margin: 0 2px 0 0; accent-color: #1d4ed8; cursor: pointer; }
+  .layer-swatch { width: 14px; height: 14px; border: 1.5px solid #999; border-radius: 2px; flex-shrink: 0; }
+  .layer-toggle.off { opacity: 0.42; }
+  .layer-toggle.off .layer-swatch { background: transparent !important; }
+  .computed { font-family: 'Courier New', monospace; font-size: 11px; line-height: 1.5; }
+  .computed .row { display: flex; justify-content: space-between; padding: 3px 0; gap: 8px; }
+  .computed .row + .row { border-top: 1px solid #eee; }
+  .computed .label { color: #888; flex-shrink: 0; }
+  .computed .val { text-align: right; }
+  .stable-yes { color: #166534; font-weight: bold; }
+  .stable-no { color: #c0392b; font-weight: bold; }
+  .status-valid { color: #166534; font-weight: bold; }
+  .status-exact { color: #1d4ed8; font-weight: bold; }
+  .status-warning { color: #a65f00; font-weight: bold; }
+  .construction-log .row { align-items: flex-start; }
+  .construction-log .label { white-space: nowrap; }
+  .reset-btn { background: none; border: 1px solid #ccc; padding: 6px; cursor: pointer; font-family: inherit; font-size: 12px; border-radius: 4px; width: 100%; color: #444; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .preset-grid .reset-btn { font-size: 10.5px; padding: 6px 4px; }
+  .preset-grid .reset-btn.active { background: #1d4ed8; color: #fff; border-color: #1e3a8a; font-weight: bold; }
+  .preset-grid .wide { grid-column: 1 / -1; font-size: 12px; }
+  .details-card { background: #fff; border: 1px solid #e0ddd6; border-radius: 6px; padding: 8px 12px; }
+  .details-card summary {
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #666;
+    user-select: none;
+  }
+  .details-card[open] summary { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #eee; }
+  .ref { font-size: 11px; line-height: 1.5; color: #444; }
+  .ref p { margin: 0 0 6px; }
+  .ref p:last-child { margin-bottom: 0; }
+  .hide { display: none !important; }
+  .tiny { color: #999; font-family: 'Courier New', monospace; font-size: 10px; }
+
+  /* Scoped navigation bar for hosted simulations */
+  .tsebelis-topbar {
+    width: 100%;
+    background: #1a2d4d;
+    color: #e6ecf5;
+    border-bottom: 1px solid #0f1d35;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  .tsebelis-topbar * {
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+  .tsebelis-topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 9px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+  }
+  .tsebelis-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tsebelis-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .tsebelis-topbar a {
+    color: #dce5f2;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tsebelis-topbar a:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home {
+    color: #ffffff;
+    font-weight: 600;
+    padding-left: 0;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home:hover {
+    background: transparent;
+    text-decoration: underline;
+  }
+  .tsebelis-topbar .tsebelis-topbar-sep {
+    color: rgba(255, 255, 255, 0.35);
+    user-select: none;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  @media (max-width: 720px) {
+    .tsebelis-topbar-inner { padding: 8px 14px; }
+    .tsebelis-topbar-right { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<nav class="tsebelis-topbar" aria-label="Simulation navigation">
+  <div class="tsebelis-topbar-inner">
+    <div class="tsebelis-topbar-left">
+      <a class="tsebelis-topbar-home" href="https://sites.lsa.umich.edu/tsebelis/">&larr; George Tsebelis</a>
+      <span class="tsebelis-topbar-sep" aria-hidden="true">|</span>
+      <a href="./">All Simulations</a>
+    </div>
+    <div class="tsebelis-topbar-right">
+      <a href="core-and-winset.html" class="tsebelis-topbar-active" aria-current="page">Core &amp; Winset</a>
+      <a href="preference-shift.html">1D Preference Shift</a>
+      <a href="yolk.html">The Yolk</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page">
+  <header>
+    <h1>The Core, Winset, and Yolk of an Institution</h1>
+    <p class="subtitle">Collective veto players — one to three bodies, each with its own voting rule and movable ideal points</p>
+  </header>
+  <div class="main">
+    <div class="canvas-wrap">
+      <div class="status-banner" id="statusBanner"></div>
+      <div class="add-mode-bar p0 hide" id="addModeBanner"></div>
+      <svg id="canvas" viewBox="0 0 720 480" preserveAspectRatio="xMidYMid meet" aria-label="institutional core and winset simulation"></svg>
+      <p class="help">drag any ideal point or the red status quo (SQ) &middot; click a body pill, tab, or member to configure that body &middot; double-click a member to remove a pair</p>
+    </div>
+    <div class="controls">
+      <div>
+        <p class="section-label">Number of collective veto players</p>
+        <div class="seg" id="numPlayers">
+          <button data-n="1">1 body</button>
+          <button data-n="2">2 bodies</button>
+          <button data-n="3">3 bodies</button>
+        </div>
+      </div>
+      <div id="addingTo">
+        <div class="section-row">
+          <p class="section-label">Configure collective body</p>
+          <button class="link-btn" id="toggleAllCards" type="button">Show all</button>
+        </div>
+        <div class="player-tabs" id="playerTabs"></div>
+        <div id="playerCards"></div>
+      </div>
+      <div>
+        <p class="section-label">Book figure presets</p>
+        <div class="card preset-grid">
+          <button class="reset-btn wide" data-preset="figure-2-5">Figure 2.5</button>
+          <button class="reset-btn wide" data-preset="tm-fig-3-2">TM Fig. 3.2</button>
+          <button class="reset-btn" data-preset="vp-fig-1-2">VP Fig. 1.2</button>
+          <button class="reset-btn" data-preset="rigidity-fig-2-3">Rigidity Fig. 2.3</button>
+          <button class="reset-btn" data-preset="rigidity-fig-2-4">Rigidity Fig. 2.4</button>
+          <button class="reset-btn" data-preset="rigidity-fig-2-5">Rigidity Fig. 2.5</button>
+        </div>
+        <button class="reset-btn" id="reset" style="margin-top:6px;">Reset positions</button>
+      </div>
+      <div>
+        <p class="section-label">Display</p>
+        <div class="card">
+          <div class="layer-group-title">Aggregate outcomes</div>
+          <label class="layer-toggle" data-layer="sq"><input type="checkbox"> <span class="layer-swatch" style="background: #c0392b; border-color:#7d2018;"></span> Status quo (SQ)</label>
+          <label class="layer-toggle" data-layer="winset"><input type="checkbox"> <span class="layer-swatch" style="background: rgba(39,174,96,0.22); border-color:#27ae60;"></span> Common winset of SQ</label>
+          <label class="layer-toggle" data-layer="institutionalCore"><input type="checkbox"> <span class="layer-swatch" id="swatch-inst-core"></span> Constitutional core (all bodies)</label>
+          <label class="layer-toggle" data-layer="legislativeCore"><input type="checkbox"> <span class="layer-swatch" id="swatch-leg-core"></span> Legislative core (Bodies 1 &amp; 2)</label>
+          <div class="layer-group-title">Individual bodies</div>
+          <label class="layer-toggle" data-layer="idealPoints"><input type="checkbox"> <span class="layer-swatch" style="background: #555;"></span> Ideal points</label>
+          <label class="layer-toggle" data-layer="qCores"><input type="checkbox"> <span class="layer-swatch" id="swatch-qcore"></span> Individual q-cores</label>
+          <label class="layer-toggle" data-layer="individualWinsets"><input type="checkbox"> <span class="layer-swatch" id="swatch-winsets" style="border-style: dashed;"></span> Individual winsets</label>
+          <label class="layer-toggle" data-layer="paretoSets"><input type="checkbox"> <span class="layer-swatch" id="swatch-pareto" style="border-style: dashed;"></span> Pareto sets / unanimity cores</label>
+          <div class="layer-group-title">Geometry &amp; overlays</div>
+          <label class="layer-toggle" data-layer="yolks"><input type="checkbox"> <span class="layer-swatch" id="swatch-yolk" style="border-style: dashed;"></span> Yolks (dashed gold)</label>
+          <label class="layer-toggle" data-layer="medianLines"><input type="checkbox"> <span class="layer-swatch" id="swatch-median" style="border-style: dashed;"></span> Majority median lines</label>
+          <label class="layer-toggle" data-layer="constructionLines"><input type="checkbox"> <span class="layer-swatch" id="swatch-construction" style="border-style: dashed;"></span> Chamber divider chords</label>
+          <label class="layer-toggle" data-layer="projectionHelpers"><input type="checkbox"> <span class="layer-swatch" id="swatch-projection" style="border-style: dashed;"></span> Core binding half-planes</label>
+          <label class="layer-toggle" data-layer="labels"><input type="checkbox"> <span class="layer-swatch" style="background: #999;"></span> Point labels</label>
+          <label class="layer-toggle" data-layer="aggregateCoreLabels"><input type="checkbox"> <span class="layer-swatch" id="swatch-agg-labels" style="background: #bbb;"></span> Core vertex labels</label>
+        </div>
+      </div>
+      <div>
+        <p class="section-label">Computed values</p>
+        <div class="card computed" id="computed"></div>
+      </div>
+      <details class="details-card">
+        <summary>Threshold ratios</summary>
+        <div class="computed" id="thresholds"></div>
+      </details>
+      <details class="details-card">
+        <summary>Construction log</summary>
+        <div class="computed construction-log" id="constructionLog"></div>
+      </details>
+      <details class="details-card">
+        <summary>Reference &amp; exact definitions</summary>
+        <div class="ref">
+          <p>The <b>q-core</b> of a collective player is the intersection of the convex hulls of every q-member winning coalition, computed cleanly via exact rational half-plane intersection.</p>
+          <p><b>Chamber construction</b> draws member-to-member chords; darker chords are tight q-dividers that can bound the q-core.</p>
+          <p><b>Core binding half-planes</b> highlight the exact winning half-plane boundaries that clip the aggregate constitutional or legislative core.</p>
+          <p>With multiple veto players, the purple <b>constitutional core</b> is the exact unamendable set of status quos with an empty common winset across every active body simultaneously. When at least one chamber uses a supermajority short of unanimity, this exact core is larger than the convex hull of individual cores because two bodies pull winning proposals in conflicting directions. The slate-gray <b>legislative core</b> shows the exact core of the first two bodies only.</p>
+          <p>The <b>winset of SQ</b> is the exact set of proposals strictly preferred to SQ by at least q members in every active body, rendered using exact circular-arc boundaries and Green's theorem area.</p>
+          <p>The <b>yolk</b> is the smallest circle intersecting every majority median line of a collective player, solved globally across all median normal cones (Stone &amp; Tovey 1992).</p>
+          <p class="tiny">Member counts stay odd in the controls (1, 3, 5, 7, 9, 11, 13). All cores, winsets, and membership checks use exact BigInt rational arithmetic.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const W = 720, H = 480;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PLAYER_COLORS = [
+  { stroke: '#1d4ed8', fill: '#2563eb', dark: '#1e3a8a', medium: 'rgba(37,99,235,0.28)', light: 'rgba(37,99,235,0.11)' },
+  { stroke: '#c2410c', fill: '#ea580c', dark: '#9a3412', medium: 'rgba(234,88,12,0.28)', light: 'rgba(234,88,12,0.11)' },
+  { stroke: '#0f766e', fill: '#0d9488', dark: '#115e59', medium: 'rgba(13,148,136,0.28)', light: 'rgba(13,148,136,0.11)' }
+];
+const CORE_COLORS = [
+  { stroke: '#1d4ed8', fill: '#2563eb', dark: '#1e3a8a', medium: 'rgba(37,99,235,0.24)', light: 'rgba(37,99,235,0.10)' },
+  { stroke: '#c2410c', fill: '#ea580c', dark: '#9a3412', medium: 'rgba(234,88,12,0.24)', light: 'rgba(234,88,12,0.10)' },
+  { stroke: '#0f766e', fill: '#0d9488', dark: '#115e59', medium: 'rgba(13,148,136,0.24)', light: 'rgba(13,148,136,0.10)' }
+];
+const YOLK_COLOR = { stroke: '#ca8a04', fill: '#eab308', dark: '#854d0e', medium: 'rgba(234,179,8,0.18)', light: 'rgba(234,179,8,0.08)' };
+const LEGISLATIVE_CORE_COLOR = { stroke: '#475569', fill: '#475569', dark: '#1e293b', medium: 'rgba(71,85,105,0.24)', light: 'rgba(71,85,105,0.09)' };
+const INSTITUTIONAL_CORE_COLOR = { stroke: '#7e22ce', fill: '#7e22ce', dark: '#581c87', medium: 'rgba(126,34,206,0.22)', light: 'rgba(126,34,206,0.09)' };
+const MIN_MEMBERS = 1;
+const MAX_MEMBERS = 13;
+const RULES = [
+  { key: 'simple', label: 'Simple' },
+  { key: 'twothirds', label: '2/3' },
+  { key: 'qualified', label: '3/4' },
+  { key: 'unanimity', label: 'Unanim.' }
+];
+const RULE_LABEL = {
+  simple: 'simple majority',
+  twothirds: '2/3 supermajority',
+  qualified: '3/4 supermajority',
+  unanimity: 'unanimity',
+  custom: 'custom quota'
+};
+
+// ============================================================================
+// Module A: Exact Arbitrary-Precision Rational Arithmetic (BigInt)
+// ============================================================================
+const _f64Buf = new ArrayBuffer(8);
+const _f64View = new Float64Array(_f64Buf);
+const _u64View = new BigUint64Array(_f64Buf);
+
+function gcdBig(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+function lcmBig(a, b) {
+  if (a === 0n || b === 0n) return 0n;
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  return (a / gcdBig(a, b)) * b;
+}
+
+const Frac = {
+  ZERO: Object.freeze({ n: 0n, d: 1n }),
+  ONE: Object.freeze({ n: 1n, d: 1n }),
+
+  make(n, d = 1n) {
+    if (typeof n !== 'bigint') n = BigInt(n);
+    if (typeof d !== 'bigint') d = BigInt(d);
+    if (d === 0n) throw new RangeError('Division by zero in Frac.make');
+    if (n === 0n) return Frac.ZERO;
+    if (d < 0n) { n = -n; d = -d; }
+    if (d === 1n) return { n, d: 1n };
+    const g = gcdBig(n, d);
+    return { n: n / g, d: d / g };
+  },
+
+  fromNumber(x) {
+    if (!Number.isFinite(x)) throw new RangeError(`Non-finite number in Frac.fromNumber: ${x}`);
+    if (x === 0) return Frac.ZERO;
+    _f64View[0] = x;
+    const bits = _u64View[0];
+    const sign = (bits >> 63n) ? -1n : 1n;
+    const expBits = Number((bits >> 52n) & 0x7ffn);
+    const mant = bits & ((1n << 52n) - 1n);
+    let sig = expBits === 0 ? mant : ((1n << 52n) | mant);
+    let exp = expBits === 0 ? -1074 : expBits - 1075;
+    while (exp < 0 && (sig & 1n) === 0n) {
+      sig >>= 1n;
+      exp++;
+    }
+    if (exp >= 0) return { n: sign * (sig << BigInt(exp)), d: 1n };
+    return { n: sign * sig, d: 1n << BigInt(-exp) };
+  },
+
+  toNumber(q) {
+    if (q.n === 0n) return 0;
+    const neg = q.n < 0n;
+    const an = neg ? -q.n : q.n;
+    const ad = q.d;
+    if (ad === 1n && an <= 9007199254740991n) return neg ? -Number(an) : Number(an);
+    const bn = an.toString(2).length;
+    const bd = ad.toString(2).length;
+    const shift = 55 - (bn - bd);
+    let scaled;
+    if (shift >= 0) scaled = (an << BigInt(shift)) / ad;
+    else scaled = an / (ad << BigInt(-shift));
+    let val;
+    if (shift >= -1000 && shift <= 1000) {
+      val = Number(scaled) * Math.pow(2, -shift);
+    } else {
+      const half = shift >> 1;
+      val = (Number(scaled) * Math.pow(2, -half)) * Math.pow(2, -(shift - half));
+    }
+    return neg ? -val : val;
+  },
+
+  add(a, b) {
+    if (a.n === 0n) return b;
+    if (b.n === 0n) return a;
+    if (a.d === b.d) return Frac.make(a.n + b.n, a.d);
+    return Frac.make(a.n * b.d + b.n * a.d, a.d * b.d);
+  },
+
+  sub(a, b) {
+    if (b.n === 0n) return a;
+    if (a.n === 0n) return { n: -b.n, d: b.d };
+    if (a.d === b.d) return Frac.make(a.n - b.n, a.d);
+    return Frac.make(a.n * b.d - b.n * a.d, a.d * b.d);
+  },
+
+  mul(a, b) {
+    if (a.n === 0n || b.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.n, a.d * b.d);
+  },
+
+  div(a, b) {
+    if (b.n === 0n) throw new RangeError('Division by zero in Frac.div');
+    if (a.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.d, a.d * b.n);
+  },
+
+  neg(a) { return a.n === 0n ? Frac.ZERO : { n: -a.n, d: a.d }; },
+  abs(a) { return a.n < 0n ? { n: -a.n, d: a.d } : a; },
+  cmp(a, b) {
+    if (a.d === b.d) return a.n < b.n ? -1 : (a.n > b.n ? 1 : 0);
+    const l = a.n * b.d, r = b.n * a.d;
+    return l < r ? -1 : (l > r ? 1 : 0);
+  },
+  eq(a, b) { return a.n === b.n && a.d === b.d; },
+  lt(a, b) { return Frac.cmp(a, b) < 0; },
+  le(a, b) { return Frac.cmp(a, b) <= 0; },
+  gt(a, b) { return Frac.cmp(a, b) > 0; },
+  ge(a, b) { return Frac.cmp(a, b) >= 0; },
+  key(q) { return `${q.n}/${q.d}`; }
+};
+
+function ptFromNum(p) {
+  return (p.x && typeof p.x === 'object' && 'n' in p.x)
+    ? p
+    : { x: Frac.fromNumber(p.x), y: Frac.fromNumber(p.y) };
+}
+function ptToNum(p) {
+  return { x: Frac.toNumber(p.x), y: Frac.toNumber(p.y) };
+}
+function ptEqQ(a, b) {
+  return Frac.eq(a.x, b.x) && Frac.eq(a.y, b.y);
+}
+function ptKeyQ(p) {
+  return `${p.x.n}/${p.x.d},${p.y.n}/${p.y.d}`;
+}
+function crossQ(A, B, C) {
+  return Frac.sub(
+    Frac.mul(Frac.sub(B.x, A.x), Frac.sub(C.y, A.y)),
+    Frac.mul(Frac.sub(B.y, A.y), Frac.sub(C.x, A.x))
+  );
+}
+function dotQ(ux, uy, vx, vy) {
+  return Frac.add(Frac.mul(ux, vx), Frac.mul(uy, vy));
+}
+function distSqQ(A, B) {
+  const dx = Frac.sub(A.x, B.x);
+  const dy = Frac.sub(A.y, B.y);
+  return Frac.add(Frac.mul(dx, dx), Frac.mul(dy, dy));
+}
+
+// ============================================================================
+// Module B: Exact Rational Convex Geometry & Concurrent Core Solver
+// ============================================================================
+function exactConvexHull(pointsQ) {
+  const map = new Map();
+  for (const p of pointsQ) map.set(ptKeyQ(p), p);
+  const pts = Array.from(map.values()).sort((a, b) => Frac.cmp(a.x, b.x) || Frac.cmp(a.y, b.y));
+  if (pts.length <= 2) return pts;
+
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && crossQ(lower[lower.length - 2], lower[lower.length - 1], p).n <= 0n) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && crossQ(upper[upper.length - 2], upper[upper.length - 1], p).n <= 0n) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  upper.pop();
+  lower.pop();
+  const hull = lower.concat(upper);
+  if (hull.length <= 2) {
+    // All points collinear: exact extreme endpoints
+    return [pts[0], pts[pts.length - 1]];
+  }
+  return hull;
+}
+
+function cleanExactConvexSet(pointsQ) {
+  const map = new Map();
+  for (const p of pointsQ) map.set(ptKeyQ(p), p);
+  const uniq = Array.from(map.values());
+  if (uniq.length <= 1) return uniq;
+  if (uniq.length === 2) return uniq.sort((a, b) => Frac.cmp(a.x, b.x) || Frac.cmp(a.y, b.y));
+  return exactConvexHull(uniq);
+}
+
+// Clip exact canonical convex set (0, 1, 2, or >=3 CCW vertices) by closed half-plane a*x + b*y >= c (a, b, c BigInt)
+function clipExactSetByHalfplane(setQ, a, b, c) {
+  if (!setQ || setQ.length === 0) return [];
+  const evalHP = P => {
+    // a*(xn/xd) + b*(yn/yd) - c >= 0  <=>  a*xn*yd + b*yn*xd - c*xd*yd >= 0
+    const val = a * P.x.n * P.y.d + b * P.y.n * P.x.d - c * P.x.d * P.y.d;
+    const den = P.x.d * P.y.d;
+    return { n: val, d: den };
+  };
+  const intersectSeg = (S, E, fS, fE) => {
+    // Exact t = fS / (fS - fE)
+    const num = fS.n * fE.d;
+    const den = fS.n * fE.d - fE.n * fS.d;
+    const t = Frac.make(num, den);
+    return {
+      x: Frac.add(S.x, Frac.mul(t, Frac.sub(E.x, S.x))),
+      y: Frac.add(S.y, Frac.mul(t, Frac.sub(E.y, S.y)))
+    };
+  };
+
+  if (setQ.length === 1) {
+    return evalHP(setQ[0]).n >= 0n ? setQ : [];
+  }
+  if (setQ.length === 2) {
+    const S = setQ[0], E = setQ[1];
+    const fS = evalHP(S), fE = evalHP(E);
+    const Sin = fS.n >= 0n, Ein = fE.n >= 0n;
+    if (Sin && Ein) return setQ;
+    if (!Sin && !Ein) return [];
+    const I = intersectSeg(S, E, fS, fE);
+    return cleanExactConvexSet(Sin ? [S, I] : [I, E]);
+  }
+
+  const out = [];
+  const m = setQ.length;
+  for (let i = 0; i < m; i++) {
+    const S = setQ[i];
+    const E = setQ[(i + 1) % m];
+    const fS = evalHP(S);
+    const fE = evalHP(E);
+    const Sin = fS.n >= 0n;
+    const Ein = fE.n >= 0n;
+    if (Ein) {
+      if (!Sin) out.push(intersectSeg(S, E, fS, fE));
+      out.push(E);
+    } else if (Sin) {
+      out.push(intersectSeg(S, E, fS, fE));
+    }
+  }
+  return cleanExactConvexSet(out);
+}
+
+function pointInExactConvexSet(P, setQ) {
+  if (!setQ || setQ.length === 0) return false;
+  const p = ptFromNum(P);
+  if (setQ.length === 1) return ptEqQ(p, setQ[0]);
+  if (setQ.length === 2) {
+    if (crossQ(setQ[0], setQ[1], p).n !== 0n) return false;
+    const d = dotQ(Frac.sub(p.x, setQ[0].x), Frac.sub(p.y, setQ[0].y), Frac.sub(p.x, setQ[1].x), Frac.sub(p.y, setQ[1].y));
+    return d.n <= 0n;
+  }
+  for (let i = 0; i < setQ.length; i++) {
+    const A = setQ[i], B = setQ[(i + 1) % setQ.length];
+    if (crossQ(A, B, p).n < 0n) return false;
+  }
+  return true;
+}
+
+function canonicalIntegerHP(a, b, c) {
+  if (a === 0n && b === 0n) return null;
+  const g = gcdBig(gcdBig(a, b), c);
+  return { a: a / g, b: b / g, c: c / g };
+}
+
+function computeExactCore(players) {
+  if (!players || players.length === 0) {
+    return { core: [], coreQ: [], winningHalfplanes: [], bindingLines: [], scale: 1n };
+  }
+  const playersQ = [];
+  for (const p of players) {
+    const members = (p.members || []).map(ptFromNum);
+    const q = Math.round(p.q || 0);
+    if (!members.length || q < 1 || q > members.length) {
+      return { core: [], coreQ: [], winningHalfplanes: [], bindingLines: [], scale: 1n };
+    }
+    playersQ.push({ members, q });
+  }
+
+  // Compute common positive integer scale so all member coordinates become exact integers
+  let scale = 1n;
+  for (const p of playersQ) {
+    for (const m of p.members) {
+      scale = lcmBig(scale, m.x.d);
+      scale = lcmBig(scale, m.y.d);
+    }
+  }
+
+  // Scaled integer member lists (PRESERVING multiplicity!) and unique scaled sites
+  let minX = null, maxX = null, minY = null, maxY = null;
+  let maxAbsFloat = 1;
+  const siteMap = new Map();
+  const scaledPlayers = playersQ.map(p => {
+    const sm = p.members.map(m => {
+      const ix = (m.x.n * scale) / m.x.d;
+      const iy = (m.y.n * scale) / m.y.d;
+      const xf = Frac.toNumber({ n: ix, d: 1n });
+      const yf = Frac.toNumber({ n: iy, d: 1n });
+      maxAbsFloat = Math.max(maxAbsFloat, Math.abs(xf), Math.abs(yf));
+      if (minX === null || ix < minX) minX = ix;
+      if (maxX === null || ix > maxX) maxX = ix;
+      if (minY === null || iy < minY) minY = iy;
+      if (maxY === null || iy > maxY) maxY = iy;
+      const key = `${ix},${iy}`;
+      if (!siteMap.has(key)) siteMap.set(key, { x: ix, y: iy, xf, yf, orig: m });
+      return { x: ix, y: iy, xf, yf };
+    });
+    return { members: sm, q: p.q };
+  });
+
+  const sites = Array.from(siteMap.values());
+  if (sites.length === 0) {
+    return { core: [], coreQ: [], winningHalfplanes: [], bindingLines: [], scale };
+  }
+
+  // Exact bounding box on scaled integer grid
+  let poly;
+  if (minX === maxX && minY === maxY) {
+    poly = [{ x: { n: minX, d: 1n }, y: { n: minY, d: 1n } }];
+  } else if (minX === maxX) {
+    poly = [
+      { x: { n: minX, d: 1n }, y: { n: minY, d: 1n } },
+      { x: { n: minX, d: 1n }, y: { n: maxY, d: 1n } }
+    ];
+  } else if (minY === maxY) {
+    poly = [
+      { x: { n: minX, d: 1n }, y: { n: minY, d: 1n } },
+      { x: { n: maxX, d: 1n }, y: { n: minY, d: 1n } }
+    ];
+  } else {
+    poly = [
+      { x: { n: minX, d: 1n }, y: { n: minY, d: 1n } },
+      { x: { n: maxX, d: 1n }, y: { n: minY, d: 1n } },
+      { x: { n: maxX, d: 1n }, y: { n: maxY, d: 1n } },
+      { x: { n: minX, d: 1n }, y: { n: maxY, d: 1n } }
+    ];
+  }
+
+  // Sound float pre-screen + BigInt exact test for any pair of half-planes (ax+by >= c and -ax-by >= -c)
+  const winningMap = new Map();
+  const nearBoundaryHPs = [];
+  let polyF = poly.map(ptToNum);
+  let maxAbsScaled = 1;
+  for (const v of polyF) maxAbsScaled = Math.max(maxAbsScaled, Math.abs(v.x), Math.abs(v.y));
+
+  const clipPolyWithHP = (hp, af, bf, cf) => {
+    if (poly.length === 0) return;
+    const epsClip = 1e-8 * (Math.abs(af) + Math.abs(bf) + 1) * (maxAbsScaled + 1);
+    let minF = Infinity, maxF = -Infinity;
+    for (let vi = 0; vi < polyF.length; vi++) {
+      const v = polyF[vi];
+      const fv = af * v.x + bf * v.y - cf;
+      if (fv < minF) minF = fv;
+      if (fv > maxF) maxF = fv;
+    }
+    if (minF > epsClip) return;
+    nearBoundaryHPs.push(hp);
+    if (maxF < -epsClip) { poly = []; polyF = []; return; }
+    poly = clipExactSetByHalfplane(poly, hp.a, hp.b, hp.c);
+    polyF = poly.map(ptToNum);
+  };
+
+  const testOppositePair = (a, b, c, af, bf, cf, siteA, siteB, kind, clipNow) => {
+    const eps = 1e-9 * (Math.abs(af) + Math.abs(bf) + 1) * (maxAbsFloat + 1);
+    let canPlus = true, canMinus = true;
+    for (let pi = 0; pi < scaledPlayers.length; pi++) {
+      const sp = scaledPlayers[pi];
+      let pCnt = 0, mCnt = 0;
+      const ms = sp.members;
+      for (let mi = 0; mi < ms.length; mi++) {
+        const m = ms[mi];
+        const fval = af * m.xf + bf * m.yf - cf;
+        if (fval > eps) { pCnt++; continue; }
+        if (fval < -eps) { mCnt++; continue; }
+        const bval = a * m.x + b * m.y - c;
+        if (bval >= 0n) pCnt++;
+        if (bval <= 0n) mCnt++;
+      }
+      if (pCnt < sp.q) canPlus = false;
+      if (mCnt < sp.q) canMinus = false;
+      if (!canPlus && !canMinus) return;
+    }
+    if (canPlus) {
+      const hp = { a, b, c, siteA, siteB, kind };
+      const key = `${a},${b},${c}`;
+      if (!winningMap.has(key)) {
+        winningMap.set(key, hp);
+        if (clipNow) clipPolyWithHP(hp, af, bf, cf);
+      }
+    }
+    if (canMinus) {
+      const hp = { a: -a, b: -b, c: -c, siteA, siteB, kind };
+      const key = `${-a},${-b},${-c}`;
+      if (!winningMap.has(key)) {
+        winningMap.set(key, hp);
+        if (clipNow) clipPolyWithHP(hp, -af, -bf, -cf);
+      }
+    }
+  };
+
+  // Axis half-planes through each site (for degenerate singletons / collinear endpoints)
+  for (let i = 0; i < sites.length; i++) {
+    const A = sites[i];
+    testOppositePair(1n, 0n, A.x, 1, 0, A.xf, A.orig, A.orig, 'axisX', true);
+    testOppositePair(0n, 1n, A.y, 0, 1, A.yf, A.orig, A.orig, 'axisY', true);
+  }
+
+  // Pairwise chord lines AB first
+  for (let i = 0; i < sites.length; i++) {
+    const A = sites[i];
+    for (let j = i + 1; j < sites.length; j++) {
+      const B = sites[j];
+      const dx = B.x - A.x, dy = B.y - A.y;
+      const fdx = B.xf - A.xf, fdy = B.yf - A.yf;
+      const la = -dy, lb = dx, lc = la * A.x + lb * A.y;
+      const flc = -fdy * A.xf + fdx * A.yf;
+      testOppositePair(la, lb, lc, -fdy, fdx, flc, A.orig, B.orig, 'chord', true);
+    }
+  }
+
+  // Perpendicular end-caps at A and B (only test if poly is still non-empty AND at least one poly vertex can be cut)
+  if (poly.length > 0) {
+    for (let i = 0; i < sites.length && poly.length > 0; i++) {
+      const A = sites[i];
+      for (let j = i + 1; j < sites.length && poly.length > 0; j++) {
+        const B = sites[j];
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const fdx = B.xf - A.xf, fdy = B.yf - A.yf;
+        const epsClip = 1e-8 * (Math.abs(fdx) + Math.abs(fdy) + 1) * (maxAbsScaled + 1);
+        const pca = dx * A.x + dy * A.y;
+        const fpca = fdx * A.xf + fdy * A.yf;
+        let minA = Infinity, maxA = -Infinity;
+        for (let vi = 0; vi < polyF.length; vi++) {
+          const fv = fdx * polyF[vi].x + fdy * polyF[vi].y - fpca;
+          if (fv < minA) minA = fv;
+          if (fv > maxA) maxA = fv;
+        }
+        if (minA <= epsClip || maxA >= -epsClip) {
+          testOppositePair(dx, dy, pca, fdx, fdy, fpca, A.orig, B.orig, 'endcapA', true);
+        }
+        if (poly.length === 0) break;
+        const pcb = dx * B.x + dy * B.y;
+        const fpcb = fdx * B.xf + fdy * B.yf;
+        let minB = Infinity, maxB = -Infinity;
+        for (let vi = 0; vi < polyF.length; vi++) {
+          const fv = fdx * polyF[vi].x + fdy * polyF[vi].y - fpcb;
+          if (fv < minB) minB = fv;
+          if (fv > maxB) maxB = fv;
+        }
+        if (minB <= epsClip || maxB >= -epsClip) {
+          testOppositePair(dx, dy, pcb, fdx, fdy, fpcb, A.orig, B.orig, 'endcapB', true);
+        }
+      }
+    }
+  }
+
+  // Convert unscaled exact rational core vertices and unscaled winning half-planes: (a*scale)*x + (b*scale)*y >= c
+  const coreQ = poly.map(v => ({
+    x: Frac.make(v.x.n, v.x.d * scale),
+    y: Frac.make(v.y.n, v.y.d * scale)
+  }));
+  const core = coreQ.map(ptToNum);
+
+  const unscaledHPs = Array.from(winningMap.values()).map(hp => ({
+    a: hp.a * scale,
+    b: hp.b * scale,
+    c: hp.c,
+    siteA: hp.siteA,
+    siteB: hp.siteB,
+    kind: hp.kind
+  }));
+
+  // Identify binding lines that touch the computed core boundary (deduplicated via gcdBig only on nearBoundaryHPs)
+  const bindingLines = [];
+  const seenBinding = new Set();
+  if (coreQ.length > 0) {
+    for (const rawHp of nearBoundaryHPs) {
+      const ua = rawHp.a * scale, ub = rawHp.b * scale, uc = rawHp.c;
+      let touches = 0;
+      for (const v of coreQ) {
+        const val = ua * v.x.n * v.y.d + ub * v.y.n * v.x.d - uc * v.x.d * v.y.d;
+        if (val === 0n) touches++;
+      }
+      if ((coreQ.length >= 3 && touches >= 2) || (coreQ.length <= 2 && touches >= 1 && rawHp.kind === 'chord')) {
+        const g = gcdBig(gcdBig(ua, ub), uc);
+        const hp = { a: ua / g, b: ub / g, c: uc / g, siteA: rawHp.siteA, siteB: rawHp.siteB, kind: rawHp.kind };
+        const bKey = `${hp.a},${hp.b},${hp.c}`;
+        if (!seenBinding.has(bKey)) {
+          seenBinding.add(bKey);
+          bindingLines.push(hp);
+        }
+      }
+    }
+  }
+
+  return { core, coreQ, winningHalfplanes: unscaledHPs, bindingLines, scale };
+}
+
+// Exact rational test: does proposal y beat sq for player?
+function passesPlayerExactQ(yQ, sqQ, membersQ, q) {
+  let cnt = 0;
+  for (let i = 0; i < membersQ.length; i++) {
+    const m = membersQ[i];
+    if (Frac.lt(distSqQ(yQ, m), distSqQ(sqQ, m))) {
+      cnt++;
+      if (cnt >= q) return true;
+    }
+  }
+  return false;
+}
+
+function passesInstitutionExactQ(yQ, sqQ, playersQ) {
+  for (let i = 0; i < playersQ.length; i++) {
+    if (!passesPlayerExactQ(yQ, sqQ, playersQ[i].members, playersQ[i].q)) return false;
+  }
+  return true;
+}
+
+// Constructive proof witness: given SQ strictly outside exact core, construct rational proposal y in common winset
+function findBeatingWitnessQ(sqQ, playersQ, winningHalfplanes) {
+  for (let i = 0; i < winningHalfplanes.length; i++) {
+    const hp = winningHalfplanes[i];
+    const lhs = Frac.add(Frac.mul({ n: hp.a, d: 1n }, sqQ.x), Frac.mul({ n: hp.b, d: 1n }, sqQ.y));
+    const rhs = { n: hp.c, d: 1n };
+    if (!Frac.lt(lhs, rhs)) continue;
+    const ux = { n: hp.a, d: 1n }, uy = { n: hp.b, d: 1n };
+    const normSq = Frac.add(Frac.mul(ux, ux), Frac.mul(uy, uy));
+    let delta = null;
+    let validDir = true;
+    for (let pi = 0; pi < playersQ.length; pi++) {
+      const p = playersQ[pi];
+      const dots = p.members.map(m =>
+        Frac.add(Frac.mul(Frac.sub(m.x, sqQ.x), ux), Frac.mul(Frac.sub(m.y, sqQ.y), uy))
+      ).sort((u, v) => Frac.cmp(v, u));
+      const dk = dots[p.q - 1];
+      if (dk.n <= 0n) { validDir = false; break; }
+      if (delta === null || Frac.lt(dk, delta)) delta = dk;
+    }
+    if (!validDir || delta === null || delta.n <= 0n) continue;
+    const step = Frac.div(delta, normSq);
+    const witness = {
+      x: Frac.add(sqQ.x, Frac.mul(step, ux)),
+      y: Frac.add(sqQ.y, Frac.mul(step, uy))
+    };
+    if (passesInstitutionExactQ(witness, sqQ, playersQ)) return witness;
+  }
+  return null;
+}
+
+// ============================================================================
+// Module C: Exact Circular-Arc Winset & Green's Theorem Area
+// ============================================================================
+function cmpCCWAroundCenterQ(centerQ, p1, p2) {
+  if (ptEqQ(p1, p2)) return 0;
+  const half = pt => {
+    const dx = Frac.sub(pt.x, centerQ.x);
+    const dy = Frac.sub(pt.y, centerQ.y);
+    if (dy.n < 0n) return 0;
+    if (dy.n === 0n && dx.n > 0n) return 1;
+    if (dy.n > 0n) return 2;
+    return 3;
+  };
+  const h1 = half(p1), h2 = half(p2);
+  if (h1 !== h2) return h1 < h2 ? -1 : 1;
+  const cr = crossQ(centerQ, p1, p2);
+  return cr.n > 0n ? -1 : (cr.n < 0n ? 1 : 0);
+}
+
+function computeExactWinset(players, sq, precomputedCore) {
+  const sqQ = ptFromNum(sq);
+  const playersQ = players.map(p => ({
+    members: (p.members || []).map(ptFromNum),
+    q: Math.round(p.q || 0)
+  }));
+  for (const p of playersQ) {
+    if (!p.members.length || p.q < 1 || p.q > p.members.length) {
+      return { d: '', area: 0, nonEmpty: false, arcs: [], witness: null };
+    }
+  }
+  const coreInfo = precomputedCore || computeExactCore(players);
+  if (pointInExactConvexSet(sqQ, coreInfo.coreQ)) {
+    return { d: '', area: 0, nonEmpty: false, arcs: [], witness: null };
+  }
+
+  const witness = findBeatingWitnessQ(sqQ, playersQ, coreInfo.winningHalfplanes);
+
+  // Build unique non-degenerate indifference circles C_i through SQ with member multiplicity
+  const circleMap = new Map();
+  let scale = lcmBig(sqQ.x.d, sqQ.y.d);
+  for (let pi = 0; pi < playersQ.length; pi++) {
+    const ms = playersQ[pi].members;
+    for (let mi = 0; mi < ms.length; mi++) {
+      const m = ms[mi];
+      if (ptEqQ(m, sqQ)) continue;
+      scale = lcmBig(scale, m.x.d);
+      scale = lcmBig(scale, m.y.d);
+      const key = ptKeyQ(m);
+      let entry = circleMap.get(key);
+      if (!entry) {
+        const r2 = distSqQ(sqQ, m);
+        const cxF = Frac.toNumber(m.x), cyF = Frac.toNumber(m.y);
+        const r2F = Frac.toNumber(r2);
+        const rF = Math.sqrt(Math.max(0, r2F));
+        entry = {
+          cx: m.x, cy: m.y, r2, r2F, rF, cxF, cyF,
+          key, mult: new Array(playersQ.length).fill(0)
+        };
+        circleMap.set(key, entry);
+      }
+      entry.mult[pi]++;
+    }
+  }
+
+  const circles = Array.from(circleMap.values());
+  if (circles.length === 0) {
+    return { d: '', area: 0, nonEmpty: !!witness, arcs: [], witness };
+  }
+
+  // Integer-scaled coordinates on common grid for fast O(1)-gcd intersection points
+  const isqX = (sqQ.x.n * scale) / sqQ.x.d;
+  const isqY = (sqQ.y.n * scale) / sqQ.y.d;
+  const sqxF = Frac.toNumber(sqQ.x), sqyF = Frac.toNumber(sqQ.y);
+  for (let i = 0; i < circles.length; i++) {
+    const ci = circles[i];
+    ci.ix = (ci.cx.n * scale) / ci.cx.d;
+    ci.iy = (ci.cy.n * scale) / ci.cy.d;
+    ci.ir2 = (isqX - ci.ix) * (isqX - ci.ix) + (isqY - ci.iy) * (isqY - ci.iy);
+    ci.verts = new Map();
+    const dx0 = isqX - ci.ix, dy0 = isqY - ci.iy;
+    const addScaledVert = (xn, yn, d) => {
+      const gx = gcdBig(xn, d * scale), gy = gcdBig(yn, d * scale);
+      const vx = { n: xn / gx, d: (d * scale) / gx };
+      const vy = { n: yn / gy, d: (d * scale) / gy };
+      const k = `${vx.n}/${vx.d},${vy.n}/${vy.d}`;
+      if (!ci.verts.has(k)) {
+        const xf = Frac.toNumber(vx), yf = Frac.toNumber(vy);
+        ci.verts.set(k, {
+          x: vx, y: vy, xf, yf, key: k,
+          ang: Math.atan2(yf - ci.cyF, xf - ci.cxF)
+        });
+      }
+    };
+    ci.addScaledVert = addScaledVert;
+    // 4 exact rational quarter-circle vertices so every elementary arc has span <= pi/2
+    addScaledVert(isqX, isqY, 1n);
+    addScaledVert(ci.ix - dy0, ci.iy + dx0, 1n);
+    addScaledVert(ci.ix - dx0, ci.iy - dy0, 1n);
+    addScaledVert(ci.ix + dy0, ci.iy - dx0, 1n);
+  }
+
+  // Symmetric pairwise exact rational intersection P_ij (i < j) added to BOTH C_i and C_j
+  for (let i = 0; i < circles.length; i++) {
+    const ci = circles[i];
+    const dx0 = isqX - ci.ix, dy0 = isqY - ci.iy;
+    for (let j = i + 1; j < circles.length; j++) {
+      const cj = circles[j];
+      const dx = cj.ix - ci.ix, dy = cj.iy - ci.iy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 === 0n) continue;
+      const s = dx0 * (-dy) + dy0 * dx;
+      if (s === 0n) continue; // tangent at SQ only
+      const pxN = isqX * d2 - 2n * s * (-dy);
+      const pyN = isqY * d2 - 2n * s * dx;
+      const g = gcdBig(gcdBig(pxN, pyN), d2);
+      const rPx = pxN / g, rPy = pyN / g, rD = d2 / g;
+      ci.addScaledVert(rPx, rPy, rD);
+      cj.addScaledVert(rPx, rPy, rD);
+    }
+  }
+
+  const directedArcs = [];
+  let totalArea = 0;
+
+  for (let i = 0; i < circles.length; i++) {
+    const ci = circles[i];
+    const centerQ = { x: ci.cx, y: ci.cy };
+    const ordered = Array.from(ci.verts.values()).sort((p1, p2) => {
+      const da = p1.ang - p2.ang;
+      if (da < -1e-7) return -1;
+      if (da > 1e-7) return 1;
+      return cmpCCWAroundCenterQ(centerQ, p1, p2);
+    });
+    const K = ordered.length;
+
+    for (let k = 0; k < K; k++) {
+      const pA = ordered[k];
+      const pB = ordered[(k + 1) % K];
+      const uAxF = pA.xf - ci.cxF, uAyF = pA.yf - ci.cyF;
+      const uBxF = pB.xf - ci.cxF, uByF = pB.yf - ci.cyF;
+      const mxF = uAxF + uBxF, myF = uAyF + uByF;
+      const mlen = Math.hypot(mxF, myF);
+      let pmxF, pmyF;
+      if (mlen > 1e-12) {
+        pmxF = ci.cxF + ci.rF * (mxF / mlen);
+        pmyF = ci.cyF + ci.rF * (myF / mlen);
+      } else {
+        pmxF = ci.cxF; pmyF = ci.cyF;
+      }
+
+      // Fast certified float containment check, lazy exact Frac fallback only if within epsilon of any circle boundary
+      let needExact = (mlen <= 1e-12);
+      const cntOther = new Array(playersQ.length).fill(0);
+      if (!needExact) {
+        for (let j = 0; j < circles.length; j++) {
+          if (i === j) continue;
+          const cj = circles[j];
+          const fdx = pmxF - cj.cxF, fdy = pmyF - cj.cyF;
+          const fd2 = fdx * fdx + fdy * fdy;
+          const fdiff = fd2 - cj.r2F;
+          const eps = 1e-7 * (cj.r2F + fd2 + 1);
+          if (Math.abs(fdiff) <= eps) { needExact = true; break; }
+          if (fdiff < 0) {
+            for (let pi = 0; pi < playersQ.length; pi++) cntOther[pi] += cj.mult[pi];
+          }
+        }
+      }
+
+      if (needExact) {
+        cntOther.fill(0);
+        const uAx = Frac.sub(pA.x, ci.cx), uAy = Frac.sub(pA.y, ci.cy);
+        const uBx = Frac.sub(pB.x, ci.cx), uBy = Frac.sub(pB.y, ci.cy);
+        const three = { n: 3n, d: 1n };
+        const vx = Frac.add(Frac.mul(three, uAx), uBx);
+        const vy = Frac.add(Frac.mul(three, uAy), uBy);
+        const v2 = Frac.add(Frac.mul(vx, vx), Frac.mul(vy, vy));
+        const uAdotV = Frac.add(Frac.mul(uAx, vx), Frac.mul(uAy, vy));
+        const coef = Frac.div(Frac.mul({ n: 2n, d: 1n }, uAdotV), v2);
+        const pmQ = {
+          x: Frac.add(ci.cx, Frac.sub(Frac.mul(coef, vx), uAx)),
+          y: Frac.add(ci.cy, Frac.sub(Frac.mul(coef, vy), uAy))
+        };
+        const pmxExactF = Frac.toNumber(pmQ.x), pmyExactF = Frac.toNumber(pmQ.y);
+        for (let j = 0; j < circles.length; j++) {
+          if (i === j) continue;
+          const cj = circles[j];
+          const fdx = pmxExactF - cj.cxF, fdy = pmyExactF - cj.cyF;
+          const fd2 = fdx * fdx + fdy * fdy;
+          const fdiff = fd2 - cj.r2F;
+          const eps = 1e-9 * (cj.r2F + fd2 + 1);
+          let inside;
+          if (fdiff < -eps) inside = true;
+          else if (fdiff > eps) inside = false;
+          else inside = Frac.lt(distSqQ(pmQ, { x: cj.cx, y: cj.cy }), cj.r2);
+          if (inside) {
+            for (let pi = 0; pi < playersQ.length; pi++) cntOther[pi] += cj.mult[pi];
+          }
+        }
+      }
+
+      let inOk = true, outOk = true;
+      for (let pi = 0; pi < playersQ.length; pi++) {
+        const q = playersQ[pi].q;
+        if (cntOther[pi] + ci.mult[pi] < q) inOk = false;
+        if (cntOther[pi] < q) outOk = false;
+      }
+
+      if (inOk && !outOk) {
+        const pAxF = pA.xf, pAyF = pA.yf;
+        const pBxF = pB.xf, pByF = pB.yf;
+        let chordLen = Math.hypot(pBxF - pAxF, pByF - pAyF);
+        if (chordLen < 1e-3) {
+          chordLen = Math.hypot(Frac.toNumber(Frac.sub(pB.x, pA.x)), Frac.toNumber(Frac.sub(pB.y, pA.y)));
+        }
+        const sinHalf = ci.rF > 0 ? Math.min(1, chordLen / (2 * ci.rF)) : 0;
+        const dt = 2 * Math.asin(sinHalf);
+        const segTerm = dt < 1e-3 ? (dt * dt * dt / 6) * (1 - (dt * dt) / 20) : (dt - Math.sin(dt));
+        const capArea = 0.5 * ci.r2F * segTerm;
+
+        directedArcs.push({
+          startKey: pA.key,
+          endKey: pB.key,
+          startPt: { x: pAxF, y: pAyF },
+          endPt: { x: pBxF, y: pByF },
+          startQ: pA,
+          endQ: pB,
+          cxQ: ci.cx,
+          cyQ: ci.cy,
+          cx: ci.cxF,
+          cy: ci.cyF,
+          r: ci.rF,
+          capArea
+        });
+      }
+    }
+  }
+
+  // Chain directed boundary arcs into closed SVG loops and sum cancellation-free loop areas
+  const adj = new Map();
+  for (let idx = 0; idx < directedArcs.length; idx++) {
+    const k = directedArcs[idx].startKey;
+    if (!adj.has(k)) adj.set(k, []);
+    adj.get(k).push(idx);
+  }
+  const used = new Uint8Array(directedArcs.length);
+  const parts = [];
+  for (let startIdx = 0; startIdx < directedArcs.length; startIdx++) {
+    if (used[startIdx]) continue;
+    used[startIdx] = 1;
+    let cur = directedArcs[startIdx];
+    const loopStartKey = cur.startKey;
+    const anchorQ = cur.startQ;
+    let polyArea2 = 0;
+    let capsArea = 0;
+    parts.push(`M${cur.startPt.x.toFixed(3)},${cur.startPt.y.toFixed(3)}`);
+    while (true) {
+      parts.push(`A${cur.r.toFixed(3)},${cur.r.toFixed(3)} 0 0,1 ${cur.endPt.x.toFixed(3)},${cur.endPt.y.toFixed(3)}`);
+      const ax = Frac.toNumber(Frac.sub(cur.startQ.x, anchorQ.x));
+      const ay = Frac.toNumber(Frac.sub(cur.startQ.y, anchorQ.y));
+      const bx = Frac.toNumber(Frac.sub(cur.endQ.x, anchorQ.x));
+      const by = Frac.toNumber(Frac.sub(cur.endQ.y, anchorQ.y));
+      polyArea2 += ax * by - ay * bx;
+      capsArea += cur.capArea;
+      if (cur.endKey === loopStartKey) {
+        parts.push('Z');
+        break;
+      }
+      const cands = adj.get(cur.endKey) || [];
+      let nextIdx = -1;
+      for (let ci2 = 0; ci2 < cands.length; ci2++) {
+        if (!used[cands[ci2]]) { nextIdx = cands[ci2]; break; }
+      }
+      if (nextIdx < 0) break;
+      used[nextIdx] = 1;
+      cur = directedArcs[nextIdx];
+    }
+    totalArea += 0.5 * polyArea2 + capsArea;
+  }
+
+  return {
+    d: parts.join(''),
+    area: Math.max(0, totalArea),
+    nonEmpty: true,
+    arcs: directedArcs,
+    witness
+  };
+}
+
+// ============================================================================
+// Module D: Stone-Tovey Exact 2D Yolk & Deduplicated Median Lines
+// ============================================================================
+function simpleQ(n) { return Math.floor(n / 2) + 1; }
+function twoThirdsQ(n) { return Math.ceil(2 * n / 3); }
+function strictTwoThirdsQ(n) { return Math.floor(2 * n / 3) + 1; }
+function qualifiedQ(n) { return Math.max(simpleQ(n), Math.ceil(3 * n / 4)); }
+
+function computeExactYolk(members) {
+  const n = members ? members.length : 0;
+  if (n === 0) return null;
+  if (n === 1) return { x: members[0].x, y: members[0].y, r: 0, bindingCount: 0, spread: 0 };
+
+  const membersQ = members.map(ptFromNum);
+  let scale = 1n;
+  for (const m of membersQ) {
+    scale = lcmBig(scale, m.x.d);
+    scale = lcmBig(scale, m.y.d);
+  }
+  const pts = membersQ.map((m, idx) => ({
+    ix: (m.x.n * scale) / m.x.d,
+    iy: (m.y.n * scale) / m.y.d,
+    x: Frac.toNumber(m.x),
+    y: Frac.toNumber(m.y),
+    xQ: m.x,
+    yQ: m.y,
+    idx
+  }));
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const spread = Math.hypot(maxX - minX, maxY - minY);
+
+  // Collect all unique reduced upper-half-plane integer normal vectors (nx, ny) perpendicular to pairs of distinct sites
+  const siteMap = new Map();
+  for (const p of pts) {
+    const key = `${p.ix},${p.iy}`;
+    if (!siteMap.has(key)) siteMap.set(key, p);
+  }
+  const sites = Array.from(siteMap.values());
+  if (sites.length <= 1 || !(spread > 0)) {
+    return { x: pts[0].x, y: pts[0].y, r: 0, bindingCount: 0, spread: 0 };
+  }
+
+  const normalMap = new Map();
+  for (let i = 0; i < sites.length; i++) {
+    for (let j = i + 1; j < sites.length; j++) {
+      const dx = sites[j].ix - sites[i].ix;
+      const dy = sites[j].iy - sites[i].iy;
+      // normal (-dy, dx) in upper half-plane (ny > 0 or (ny === 0 && nx > 0))
+      let nx = -dy, ny = dx;
+      if (ny < 0n || (ny === 0n && nx < 0n)) { nx = -nx; ny = -ny; }
+      const g = gcdBig(nx, ny);
+      nx /= g; ny /= g;
+      const key = `${nx},${ny}`;
+      if (!normalMap.has(key)) normalMap.set(key, { nx, ny });
+    }
+  }
+
+  const normals = Array.from(normalMap.values()).sort((u, v) => {
+    // Exact CCW angle order in [0, pi): u before v iff cross(u, v) > 0
+    const cr = u.nx * v.ny - u.ny * v.nx;
+    return cr > 0n ? -1 : (cr < 0n ? 1 : 0);
+  });
+
+  const qMaj = simpleQ(n);
+  const loIdx = n - qMaj;
+  const hiIdx = qMaj - 1;
+
+  // All voters collinear along a single direction
+  if (normals.length === 1) {
+    const u = normals[0];
+    const dirX = -u.ny, dirY = u.nx;
+    const sorted = pts.slice().sort((a, b) => {
+      const da = a.ix * dirX + a.iy * dirY;
+      const db = b.ix * dirX + b.iy * dirY;
+      return da < db ? -1 : (da > db ? 1 : 0);
+    });
+    const pLo = sorted[loIdx], pHi = sorted[hiIdx];
+    const cx = 0.5 * (pLo.x + pHi.x), cy = 0.5 * (pLo.y + pHi.y);
+    const r = 0.5 * Math.hypot(pHi.x - pLo.x, pHi.y - pLo.y);
+    const rClean = r < spread * 1e-12 ? 0 : r;
+    return { x: cx, y: cy, r: rClean, bindingCount: rClean === 0 ? 1 : 2, isCollinear: true, collinearNormal: u, pLo, pHi, spread };
+  }
+
+  // Build exact median-pivot cones across [0, pi)
+  const K = normals.length;
+  const cones = [];
+  for (let m = 0; m < K; m++) {
+    const n0 = normals[m];
+    const n1 = m + 1 < K ? normals[m + 1] : { nx: -normals[0].nx, ny: -normals[0].ny };
+    // Exact integer interior ray: sum of unit vectors? Better: scale so both have comparable length, or n0/|n0| + n1/|n1| isn't needed—
+    // wait: ANY positive combination a*n0 + b*n1 is strictly inside cone(n0, n1)! Wait: n0 + n1 might be 0 ONLY if n1 = -n0, impossible since K >= 2 and angles in [0, pi)!
+    // Even better: scale n0 by |n1|_L1 and n1 by |n0|_L1 so the sum points near the angular bisector!
+    const l0 = (n0.nx < 0n ? -n0.nx : n0.nx) + (n0.ny < 0n ? -n0.ny : n0.ny);
+    const l1 = (n1.nx < 0n ? -n1.nx : n1.nx) + (n1.ny < 0n ? -n1.ny : n1.ny);
+    const midX = n0.nx * l1 + n1.nx * l0;
+    const midY = n0.ny * l1 + n1.ny * l0;
+
+    const proj = pts.slice().sort((a, b) => {
+      const da = a.ix * midX + a.iy * midY;
+      const db = b.ix * midX + b.iy * midY;
+      return da < db ? -1 : (da > db ? 1 : 0);
+    });
+    const vLo = proj[loIdx], vHi = proj[hiIdx];
+
+    const u0xF = Number(n0.nx), u0yF = Number(n0.ny);
+    const len0 = Math.hypot(u0xF, u0yF);
+    const u1xF = Number(n1.nx), u1yF = Number(n1.ny);
+    const len1 = Math.hypot(u1xF, u1yF);
+    cones.push({
+      vLo, vHi,
+      u0x: u0xF / len0, u0y: u0yF / len0,
+      u1x: u1xF / len1, u1y: u1yF / len1
+    });
+  }
+
+  const evalPoint = (x, y) => {
+    let bestR = -1, gx = 0, gy = 0;
+    for (let m = 0; m < cones.length; m++) {
+      const c = cones[m];
+      const evalSingle = v => {
+        const wx = x - v.x, wy = y - v.y;
+        const c0 = c.u0x * wy - c.u0y * wx;
+        const c1 = wx * c.u1y - wy * c.u1x;
+        if ((c0 >= 0 && c1 >= 0) || (c0 <= 0 && c1 <= 0)) {
+          const d = Math.hypot(wx, wy);
+          if (d > bestR) {
+            bestR = d;
+            if (d > 0) { gx = wx / d; gy = wy / d; }
+            else { gx = c.u0x; gy = c.u0y; }
+          }
+        } else {
+          const s0 = c.u0x * wx + c.u0y * wy;
+          const a0 = Math.abs(s0);
+          if (a0 > bestR) {
+            bestR = a0;
+            const sgn = s0 >= 0 ? 1 : -1;
+            gx = sgn * c.u0x; gy = sgn * c.u0y;
+          }
+          const s1 = c.u1x * wx + c.u1y * wy;
+          const a1 = Math.abs(s1);
+          if (a1 > bestR) {
+            bestR = a1;
+            const sgn = s1 >= 0 ? 1 : -1;
+            gx = sgn * c.u1x; gy = sgn * c.u1y;
+          }
+        }
+      };
+      evalSingle(c.vLo);
+      if (c.vHi !== c.vLo) evalSingle(c.vHi);
+    }
+    return { r: Math.max(0, bestR), gx, gy };
+  };
+
+  let cx = 0.5 * (minX + maxX), cy = 0.5 * (minY + maxY);
+  const R0 = spread;
+  let p00 = R0 * R0, p01 = 0, p11 = R0 * R0;
+  let bestX = cx, bestY = cy, bestR = Infinity;
+
+  // Test pivot candidates directly in case r = 0 (e.g., majority core point)
+  const tested = new Set();
+  for (const c of cones) {
+    if (!tested.has(c.vLo.idx)) {
+      tested.add(c.vLo.idx);
+      const ev = evalPoint(c.vLo.x, c.vLo.y);
+      if (ev.r < bestR) { bestR = ev.r; bestX = c.vLo.x; bestY = c.vLo.y; }
+    }
+    if (c.vHi !== c.vLo && !tested.has(c.vHi.idx)) {
+      tested.add(c.vHi.idx);
+      const ev = evalPoint(c.vHi.x, c.vHi.y);
+      if (ev.r < bestR) { bestR = ev.r; bestX = c.vHi.x; bestY = c.vHi.y; }
+    }
+  }
+
+  for (let it = 0; it < 280; it++) {
+    const ev = evalPoint(cx, cy);
+    if (ev.r < bestR) {
+      bestR = ev.r; bestX = cx; bestY = cy;
+    }
+    const pgx = p00 * ev.gx + p01 * ev.gy;
+    const pgy = p01 * ev.gx + p11 * ev.gy;
+    const gtPg = ev.gx * pgx + ev.gy * pgy;
+    if (!(gtPg > 0)) break;
+    const norm = Math.sqrt(gtPg);
+    cx -= (1 / 3) * pgx / norm;
+    cy -= (1 / 3) * pgy / norm;
+    const scaleStep = (2 / 3) / gtPg;
+    p00 = (4 / 3) * (p00 - scaleStep * pgx * pgx);
+    p01 = (4 / 3) * (p01 - scaleStep * pgx * pgy);
+    p11 = (4 / 3) * (p11 - scaleStep * pgy * pgy);
+  }
+
+  return { x: bestX, y: bestY, r: bestR < spread * 1e-12 ? 0 : bestR, cones, isCollinear: false, spread };
+}
+
+function computeMajorityMedianLines(members, yolk) {
+  const n = members ? members.length : 0;
+  if (n < 3) return [];
+  const thr = simpleQ(n);
+  const membersQ = members.map(ptFromNum);
+  let scale = 1n;
+  for (const m of membersQ) {
+    scale = lcmBig(scale, m.x.d);
+    scale = lcmBig(scale, m.y.d);
+  }
+  const pts = membersQ.map((m, idx) => ({
+    ix: (m.x.n * scale) / m.x.d,
+    iy: (m.y.n * scale) / m.y.d,
+    x: Frac.toNumber(m.x),
+    y: Frac.toNumber(m.y),
+    xQ: m.x,
+    yQ: m.y,
+    idx
+  }));
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const spread = (yolk && typeof yolk.spread === 'number' && yolk.spread > 0)
+    ? yolk.spread
+    : Math.hypot(maxX - minX, maxY - minY);
+
+  const lineMap = new Map();
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx = pts[j].ix - pts[i].ix, dy = pts[j].iy - pts[i].iy;
+      if (dx === 0n && dy === 0n) continue;
+      let ia = -dy, ib = dx, ic = -(ia * pts[i].ix + ib * pts[i].iy);
+      if (ia < 0n || (ia === 0n && ib < 0n)) { ia = -ia; ib = -ib; ic = -ic; }
+      const g = gcdBig(gcdBig(ia, ib), ic);
+      ia /= g; ib /= g; ic /= g;
+      const key = `${ia},${ib},${ic}`;
+      if (lineMap.has(key)) continue;
+
+      let nP = 0, nN = 0;
+      for (let k = 0; k < n; k++) {
+        const d = ia * pts[k].ix + ib * pts[k].iy + ic;
+        if (d >= 0n) nP++;
+        if (d <= 0n) nN++;
+      }
+      if (nP >= thr && nN >= thr) {
+        const cQ = Frac.make(ic, scale);
+        const af = Number(ia), bf = Number(ib), cf = Frac.toNumber(cQ);
+        const len = Math.hypot(af, bf);
+        lineMap.set(key, {
+          a: af / len,
+          b: bf / len,
+          c: cf / len,
+          aQ: Frac.make(ia, 1n),
+          bQ: Frac.make(ib, 1n),
+          cQ,
+          vi: i,
+          vj: j,
+          tangent: false
+        });
+      }
+    }
+  }
+
+  const lines = Array.from(lineMap.values());
+  const addExactTangent = (aQ, bQ, vi) => {
+    if (aQ.n === 0n && bQ.n === 0n) return;
+    const vxQ = pts[vi].xQ, vyQ = pts[vi].yQ;
+    const cQ = Frac.neg(Frac.add(Frac.mul(aQ, vxQ), Frac.mul(bQ, vyQ)));
+    let lcmD = lcmBig(lcmBig(aQ.d, bQ.d), cQ.d);
+    const ia = (aQ.n * lcmD) / aQ.d;
+    const ib = (bQ.n * lcmD) / bQ.d;
+    const ic = ((cQ.n * lcmD) / cQ.d) * scale;
+    let nP = 0, nN = 0;
+    for (let k = 0; k < n; k++) {
+      const d = ia * pts[k].ix + ib * pts[k].iy + ic;
+      if (d >= 0n) nP++;
+      if (d <= 0n) nN++;
+    }
+    if (nP < thr || nN < thr) return;
+
+    const af = Frac.toNumber(aQ), bf = Frac.toNumber(bQ);
+    const len = Math.hypot(af, bf);
+    if (!(len > 0)) return;
+    let a = af / len, b = bf / len;
+    if (a < 0 || (Math.abs(a) <= 1e-15 && b < 0)) { a = -a; b = -b; }
+    const cc = -(a * pts[vi].x + b * pts[vi].y);
+    const distRef = Math.max(yolk && yolk.r > 0 ? yolk.r : 0, spread * 1e-6, 1e-30);
+    const dup = lines.some(l => {
+      let ma = l.a, mb = l.b, mc = l.c;
+      if (ma < 0 || (Math.abs(ma) <= 1e-15 && mb < 0)) { ma = -ma; mb = -mb; mc = -mc; }
+      return Math.hypot(ma - a, mb - b) < 1e-5 && Math.abs(ma * pts[vi].x + mb * pts[vi].y + mc) <= 1e-5 * distRef;
+    });
+    if (!dup) lines.push({ a, b, c: cc, aQ, bQ, cQ, vi, vj: vi, tangent: true });
+  };
+
+  if (yolk && yolk.isCollinear && yolk.collinearNormal) {
+    const aQ = Frac.make(-yolk.collinearNormal.ny, 1n);
+    const bQ = Frac.make(yolk.collinearNormal.nx, 1n);
+    if (yolk.pLo) addExactTangent(aQ, bQ, yolk.pLo.idx);
+    if (yolk.pHi && yolk.pHi.idx !== yolk.pLo.idx) addExactTangent(aQ, bQ, yolk.pHi.idx);
+  } else if (yolk && yolk.r > 0) {
+    // Stone-Tovey non-limiting binding tangent lines pivoting on a single voter
+    const yxQ = Frac.fromNumber(yolk.x), yyQ = Frac.fromNumber(yolk.y);
+    const candTol = Math.max(yolk.r * 5e-4, spread * 1e-8);
+    for (let vi = 0; vi < n; vi++) {
+      const d = Math.hypot(yolk.x - pts[vi].x, yolk.y - pts[vi].y);
+      if (d > 0 && Math.abs(d - yolk.r) <= candTol) {
+        addExactTangent(Frac.sub(yxQ, pts[vi].xQ), Frac.sub(yyQ, pts[vi].yQ), vi);
+      }
+    }
+  }
+
+  return lines;
+}
+
+// Tight q-divider chord test with certified Float64 pre-screen + exact rational fallback
+function isQDividerChord(A, B, player) {
+  if (A.x === B.x && A.y === B.y) return false;
+  const members = player.members || [];
+  const n = members.length;
+  const q = player.q;
+  const dx = B.x - A.x, dy = B.y - A.y;
+  const span = Math.abs(dx) + Math.abs(dy) + 1;
+  let aQ = null, bQ = null;
+  let plus = 0, minus = 0;
+  for (let i = 0; i < n; i++) {
+    const m = members[i];
+    const fcr = dx * (m.y - A.y) - dy * (m.x - A.x);
+    const eps = 1e-8 * span * (Math.abs(m.x) + Math.abs(m.y) + Math.abs(A.x) + Math.abs(A.y) + 1);
+    if (fcr > eps) { plus++; continue; }
+    if (fcr < -eps) { minus++; continue; }
+    if (!aQ) {
+      aQ = ptFromNum(A);
+      bQ = ptFromNum(B);
+      if (ptEqQ(aQ, bQ)) return false;
+    }
+    const cr = crossQ(aQ, bQ, ptFromNum(m)).n;
+    if (cr >= 0n) plus++;
+    if (cr <= 0n) minus++;
+  }
+  const oppositeMin = n - q + 2;
+  return (plus >= q && minus >= oppositeMin) || (minus >= q && plus >= oppositeMin);
+}
+
+// ============================================================================
+// Application State, Presets & Controls
+// ============================================================================
+const state = {
+  numPlayers: 1,
+  activePlayer: 0,
+  players: [
+    { members: [], q: 6, rule: 'qualified', name: '', labels: [] },
+    { members: [], q: 4, rule: 'qualified', name: '', labels: [] },
+    { members: [], q: 4, rule: 'qualified', name: '', labels: [] }
+  ],
+  sq: { x: 600, y: 145 },
+  show: {
+    winset: true,
+    institutionalCore: false,
+    legislativeCore: false,
+    individualWinsets: false,
+    qCores: true,
+    constructionLines: true,
+    projectionHelpers: true,
+    yolks: true,
+    medianLines: false,
+    paretoSets: false,
+    sq: true,
+    idealPoints: true,
+    labels: true,
+    aggregateCoreLabels: false
+  },
+  dragging: null,
+  mouseDownPos: null,
+  mouseMoved: false,
+  addMode: false,
+  showAllCards: false,
+  activePreset: null,
+  pendingMemberClick: null,
+  lastWinsetStats: { nonEmpty: false, area: 0, witness: null },
+  lastIndividualWinsetStats: [],
+  lastLegislativeCore: [],
+  lastLegislativeCoreStats: null,
+  lastInstitutionalCore: [],
+  lastInstitutionalCoreStats: null
+};
+
+function clampQ(p) {
+  p.q = Math.max(1, Math.min(p.members.length, Math.round(p.q || qualifiedQ(p.members.length))));
+}
+function forceOddMemberCount(n) {
+  n = Math.max(MIN_MEMBERS, Math.min(MAX_MEMBERS, Math.round(n || MIN_MEMBERS)));
+  if (n % 2 === 0) n = n >= MAX_MEMBERS ? n - 1 : n + 1;
+  return n;
+}
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) { const t = b; b = a % b; a = t; }
+  return a || 1;
+}
+function reducedRatio(q, n) {
+  const g = gcd(q, n);
+  return `${q / g}/${n / g}`;
+}
+function thresholdRuleLabel(q, n) {
+  if (q === simpleQ(n)) return 'simple majority';
+  if (q === n) return 'unanimity';
+  if (q === strictTwoThirdsQ(n) && q !== Math.ceil(2 * n / 3)) return 'strict 2/3 rule';
+  const common = [
+    { num: 2, den: 3, label: '2/3 rule' },
+    { num: 3, den: 4, label: '3/4 rule' },
+    { num: 4, den: 5, label: '4/5 rule' }
+  ];
+  for (const r of common) {
+    if (Math.ceil((r.num / r.den) * n) === q) return r.label;
+  }
+  return 'custom quota';
+}
+function thresholdSummary(q, n) {
+  const pct = (100 * q / n).toFixed(1);
+  const exact = `${q}/${n}`;
+  const reduced = reducedRatio(q, n);
+  const ratio = exact === reduced ? exact : `${exact} = ${reduced}`;
+  return `${ratio} (${pct}%) · ${thresholdRuleLabel(q, n)}`;
+}
+function quotaForRule(rule, n) {
+  if (rule === 'simple') return simpleQ(n);
+  if (rule === 'twothirds') return twoThirdsQ(n);
+  if (rule === 'qualified') return qualifiedQ(n);
+  if (rule === 'unanimity') return n;
+  return null;
+}
+function ruleFromQ(p) {
+  const n = p.members.length;
+  if (p.q === simpleQ(n)) return 'simple';
+  if (p.q === qualifiedQ(n)) return 'qualified';
+  if (p.q === n) return 'unanimity';
+  if (p.q === twoThirdsQ(n)) return 'twothirds';
+  return 'custom';
+}
+function effectiveRule(p) {
+  const n = p.members.length;
+  if (p.rule === 'custom') return 'custom';
+  if (p.rule && quotaForRule(p.rule, n) === p.q) {
+    return p.rule;
+  }
+  return ruleFromQ(p);
+}
+function setRule(p, rule) {
+  p.rule = rule;
+  const qRule = quotaForRule(rule, p.members.length);
+  if (qRule !== null) p.q = qRule;
+  clampQ(p);
+}
+function syncQuotaAfterMemberChange(p, prevRule) {
+  if (prevRule && prevRule !== 'custom') setRule(p, prevRule);
+  else {
+    p.rule = 'custom';
+    clampQ(p);
+  }
+}
+function hasCustomBodyName(p, idx) {
+  return Boolean(p && p.name && p.name !== 'Player ' + (idx + 1) && p.name !== 'Body ' + (idx + 1));
+}
+function bodyShortName(idx) {
+  const p = state.players[idx];
+  return hasCustomBodyName(p, idx) ? `${idx + 1}: ${p.name}` : `Body ${idx + 1}`;
+}
+function bodyFullTitle(idx) {
+  const p = state.players[idx];
+  return hasCustomBodyName(p, idx) ? `Body ${idx + 1} — ${p.name}` : `Body ${idx + 1}`;
+}
+
+function layoutPlayer(idx, n, numPlayers) {
+  numPlayers = numPlayers || state.numPlayers;
+  let cx, cy, r, rot = -Math.PI / 2;
+  if (numPlayers === 1) { cx = 340; cy = 250; r = 118; }
+  else if (numPlayers === 2) {
+    if (idx === 0) { cx = 270; cy = 245; r = 102; rot = -Math.PI / 2.3; }
+    else { cx = 455; cy = 250; r = 102; rot = -Math.PI / 1.9; }
+  } else {
+    if (idx === 0) { cx = 242; cy = 315; r = 82; rot = -Math.PI / 2.2; }
+    else if (idx === 1) { cx = 482; cy = 315; r = 82; rot = -Math.PI / 1.8; }
+    else { cx = 360; cy = 135; r = 82; rot = -Math.PI / 2; }
+  }
+  const members = [];
+  for (let i = 0; i < n; i++) {
+    const a = 2 * Math.PI * i / n + rot;
+    members.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+  }
+  return members;
+}
+
+function regularMembers(cx, cy, r, n, rot, labelPrefix) {
+  const members = [];
+  for (let i = 0; i < n; i++) {
+    const a = 2 * Math.PI * i / n + rot;
+    members.push({
+      x: cx + r * Math.cos(a),
+      y: cy + r * Math.sin(a),
+      label: labelPrefix ? labelPrefix + (i + 1) : null
+    });
+  }
+  return members;
+}
+
+function assignPlayer(idx, members, q, rule, name) {
+  const p = state.players[idx];
+  p.members = members.map(m => ({ x: m.x, y: m.y }));
+  p.labels = members.map(m => m.label || '');
+  p.name = name || 'Player ' + (idx + 1);
+  p.q = q;
+  p.rule = rule || ruleFromQ(p);
+  clampQ(p);
+}
+
+function clearPlayerNames() {
+  for (const p of state.players) {
+    p.name = '';
+    p.labels = [];
+  }
+}
+
+function setShow(overrides) {
+  state.show = Object.assign(state.show, overrides);
+}
+
+function applyFigurePreset(key) {
+  clearPlayerNames();
+  state.addMode = false;
+  state.pendingMemberClick = null;
+  state.activePlayer = 0;
+  state.activePreset = key;
+  if (key === 'vp-fig-1-2') {
+    state.numPlayers = 3;
+    assignPlayer(0, [{ x: 230, y: 320, label: 'A' }], 1, 'unanimity', 'A');
+    assignPlayer(1, [{ x: 510, y: 320, label: 'B' }], 1, 'unanimity', 'B');
+    assignPlayer(2, [{ x: 370, y: 125, label: 'C' }], 1, 'unanimity', 'C');
+    state.sq = { x: 590, y: 150 };
+    setShow({ winset: true, institutionalCore: true, legislativeCore: false, individualWinsets: false, qCores: false, constructionLines: true, projectionHelpers: true, yolks: false, medianLines: false, paretoSets: false, sq: true, idealPoints: true, labels: true, aggregateCoreLabels: false });
+  } else if (key === 'tm-fig-3-2') {
+    state.numPlayers = 2;
+    assignPlayer(0, [
+      { x: 230, y: 112, label: 'L1' },
+      { x: 80, y: 250, label: 'L2' },
+      { x: 170, y: 360, label: 'L3' }
+    ], 2, 'simple', 'Lower chamber');
+    assignPlayer(1, [
+      { x: 560, y: 128, label: 'U1' },
+      { x: 650, y: 250, label: 'U2' },
+      { x: 450, y: 390, label: 'U3' }
+    ], 2, 'simple', 'Upper chamber');
+    state.sq = { x: 360, y: 145 };
+    setShow({ winset: false, institutionalCore: true, legislativeCore: false, individualWinsets: false, qCores: false, constructionLines: true, projectionHelpers: true, yolks: false, medianLines: false, paretoSets: false, sq: false, idealPoints: true, labels: true, aggregateCoreLabels: false });
+  } else if (key === 'rigidity-fig-2-3') {
+    state.numPlayers = 1;
+    assignPlayer(0, regularMembers(360, 245, 128, 7, -Math.PI / 2, 'C'), 5, 'custom', 'Congress');
+    state.sq = { x: 596, y: 142 };
+    setShow({ winset: true, institutionalCore: false, legislativeCore: false, individualWinsets: false, qCores: true, constructionLines: true, projectionHelpers: true, yolks: false, medianLines: true, paretoSets: true, sq: true, idealPoints: true, labels: true, aggregateCoreLabels: false });
+  } else if (key === 'rigidity-fig-2-4') {
+    state.numPlayers = 2;
+    assignPlayer(0, [
+      { x: 200, y: 128, label: 'U1' },
+      { x: 95, y: 235, label: 'U2' },
+      { x: 58, y: 305, label: 'U3' },
+      { x: 142, y: 410, label: 'U4' },
+      { x: 242, y: 440, label: 'U5' },
+      { x: 342, y: 365, label: 'U6' },
+      { x: 320, y: 292, label: 'U7' }
+    ], 5, 'custom', 'Upper chamber');
+    assignPlayer(1, [
+      { x: 540, y: 135, label: 'L1' },
+      { x: 426, y: 208, label: 'L2' },
+      { x: 442, y: 292, label: 'L3' },
+      { x: 470, y: 360, label: 'L4' },
+      { x: 550, y: 428, label: 'L5' },
+      { x: 628, y: 405, label: 'L6' },
+      { x: 694, y: 345, label: 'L7' },
+      { x: 694, y: 265, label: 'L8' },
+      { x: 620, y: 208, label: 'L9' }
+    ], strictTwoThirdsQ(9), 'custom', 'Lower chamber');
+    state.sq = { x: 610, y: 122 };
+    setShow({ winset: false, institutionalCore: false, legislativeCore: true, individualWinsets: false, qCores: true, constructionLines: true, projectionHelpers: true, yolks: false, medianLines: false, paretoSets: true, sq: false, idealPoints: true, labels: true, aggregateCoreLabels: false });
+  } else if (key === 'figure-2-5' || key === 'rigidity-fig-2-5') {
+    state.numPlayers = 3;
+    assignPlayer(0, [
+      { x: 200, y: 128, label: 'U1' },
+      { x: 95, y: 235, label: 'U2' },
+      { x: 58, y: 305, label: 'U3' },
+      { x: 142, y: 410, label: 'U4' },
+      { x: 242, y: 440, label: 'U5' },
+      { x: 342, y: 365, label: 'U6' },
+      { x: 320, y: 292, label: 'U7' }
+    ], 5, 'custom', 'Upper chamber');
+    assignPlayer(1, [
+      { x: 540, y: 135, label: 'L1' },
+      { x: 426, y: 208, label: 'L2' },
+      { x: 442, y: 292, label: 'L3' },
+      { x: 470, y: 360, label: 'L4' },
+      { x: 550, y: 428, label: 'L5' },
+      { x: 628, y: 405, label: 'L6' },
+      { x: 694, y: 345, label: 'L7' },
+      { x: 694, y: 265, label: 'L8' },
+      { x: 620, y: 208, label: 'L9' }
+    ], strictTwoThirdsQ(9), 'custom', 'Lower chamber');
+    assignPlayer(2, [
+      { x: 390, y: 65, label: 'S1' },
+      { x: 328, y: 155, label: 'S2' },
+      { x: 452, y: 155, label: 'S3' }
+    ], 2, 'simple', 'States');
+    state.sq = { x: 610, y: 120 };
+    setShow({ winset: false, institutionalCore: true, legislativeCore: true, individualWinsets: false, qCores: true, constructionLines: true, projectionHelpers: true, yolks: false, medianLines: false, paretoSets: true, sq: false, idealPoints: true, labels: true, aggregateCoreLabels: false });
+  }
+}
+
+state.players[0].members = layoutPlayer(0, 7, 1);
+state.players[1].members = layoutPlayer(1, 5, 2);
+state.players[2].members = layoutPlayer(2, 5, 3);
+clearPlayerNames();
+state.players.forEach(clampQ);
+
+// ============================================================================
+// Float Display & Formatting Helpers (Non-decision rendering only)
+// ============================================================================
+function signedArea(poly) {
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const j = (i + 1) % poly.length;
+    a += poly[i].x * poly[j].y - poly[j].x * poly[i].y;
+  }
+  return a / 2;
+}
+function polygonArea(poly) { return Math.abs(signedArea(poly)); }
+function segmentLength(seg) {
+  return seg && seg.length === 2 ? Math.hypot(seg[1].x - seg[0].x, seg[1].y - seg[0].y) : 0;
+}
+function centroid(points) {
+  if (!points || points.length === 0) return { x: 0, y: 0 };
+  let x = 0, y = 0;
+  for (const p of points) { x += p.x; y += p.y; }
+  return { x: x / points.length, y: y / points.length };
+}
+function clipInfiniteLine(a, b, c) {
+  const pts = [];
+  if (Math.abs(b) > 1e-10) {
+    const y0 = -c / b;
+    const yW = -(a * W + c) / b;
+    if (y0 >= -1 && y0 <= H + 1) pts.push({ x: 0, y: y0 });
+    if (yW >= -1 && yW <= H + 1) pts.push({ x: W, y: yW });
+  }
+  if (Math.abs(a) > 1e-10) {
+    const x0 = -c / a;
+    const xH = -(b * H + c) / a;
+    if (x0 >= -1 && x0 <= W + 1) pts.push({ x: x0, y: 0 });
+    if (xH >= -1 && xH <= W + 1) pts.push({ x: xH, y: H });
+  }
+  const unique = [];
+  for (const p of pts) {
+    if (!unique.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.5)) unique.push(p);
+  }
+  return unique.length >= 2 ? [unique[0], unique[1]] : null;
+}
+
+function describeSetArea(set) {
+  if (!set || set.length === 0) return '&empty;';
+  if (set.length === 1) return 'point';
+  if (set.length === 2) return `segment (${segmentLength(set).toFixed(0)} u)`;
+  const a = polygonArea(set);
+  if (a < 0.01) return '&lt; 0.01 u&sup2;';
+  if (a < 10) return a.toFixed(2) + ' u&sup2;';
+  return a.toFixed(0) + ' u&sup2;';
+}
+
+function describeWinsetArea(stats) {
+  if (!stats || !stats.nonEmpty) return '&empty;';
+  if (stats.area < 0.01) return '&lt; 0.01 u&sup2;';
+  if (stats.area < 10) return stats.area.toFixed(2) + ' u&sup2;';
+  return stats.area.toFixed(0) + ' u&sup2;';
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function constructionStatusClass(stats) {
+  if (!stats) return 'status-warning';
+  return 'status-exact';
+}
+
+function constructionPointLabel(point, players) {
+  if (!point) return '?';
+  const active = players || state.players.slice(0, state.numPlayers);
+  const pQ = ptFromNum(point);
+  for (let i = 0; i < active.length; i++) {
+    const idx = active[i].members.findIndex(m => ptEqQ(ptFromNum(m), pQ));
+    if (idx >= 0) return active[i].labels && active[i].labels[idx] ? active[i].labels[idx] : `P${i + 1}.${idx + 1}`;
+  }
+  return `(${point.x.toFixed(0)},${point.y.toFixed(0)})`;
+}
+
+function constructionLogHtml() {
+  const active = state.players.slice(0, state.numPlayers);
+  const stats = state.lastInstitutionalCoreStats;
+  const rows = [];
+  function row(label, value, cls) {
+    rows.push(`<div class="row"><span class="label">${escapeHtml(label)}</span><span class="val ${cls || ''}">${escapeHtml(value)}</span></div>`);
+  }
+  row('status', 'exact rational engine', 'status-exact');
+  row('method', 'exact concurrent half-planes');
+  if (state.numPlayers > 1 && state.lastLegislativeCoreStats) {
+    const legCore = state.lastLegislativeCoreStats.core;
+    const legDesc = !legCore.length ? 'empty' : legCore.length === 1 ? 'point' : legCore.length === 2 ? `segment (${segmentLength(legCore).toFixed(0)} u)` : `${polygonArea(legCore).toFixed(0)} u²`;
+    row('legislative', `P1 & P2 exact (${legDesc})`);
+  }
+  if (stats && stats.bindingLines && state.numPlayers > 1) {
+    row('binding facets', `${stats.bindingLines.length} winning half-planes`);
+  }
+  for (let i = 0; i < active.length; i++) {
+    const p = active[i];
+    const name = bodyShortName(i);
+    const core = state.lastPlayerGeometries && state.lastPlayerGeometries[i] ? state.lastPlayerGeometries[i].core : [];
+    const desc = !core.length ? 'empty core' : core.length === 1 ? 'point core' : core.length === 2 ? 'segment core' : `${core.length}-gon core`;
+    row(name, `${p.q}/${p.members.length} (${thresholdRuleLabel(p.q, p.members.length)}) · ${desc}`);
+  }
+  return rows.join('');
+}
+
+// ============================================================================
+// Rendering
+// ============================================================================
+const canvas = document.getElementById('canvas');
+function el(tag, attrs) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function pathD(set) {
+  if (!set || set.length === 0) return '';
+  if (set.length >= 3) return 'M' + set.map(p => p.x.toFixed(2) + ',' + p.y.toFixed(2)).join('L') + 'Z';
+  return '';
+}
+function renderSet(set, color, cls) {
+  if (!set || set.length === 0) return;
+  if (set.length >= 3) {
+    canvas.appendChild(el('path', { d: pathD(set), fill: color.medium, stroke: color.dark, 'stroke-width': 2.2, class: cls || '' }));
+  } else if (set.length === 2) {
+    canvas.appendChild(el('line', { x1: set[0].x, y1: set[0].y, x2: set[1].x, y2: set[1].y, stroke: color.dark, 'stroke-width': 3, class: cls || '' }));
+    canvas.appendChild(el('circle', { cx: set[0].x, cy: set[0].y, r: 3, fill: color.dark }));
+    canvas.appendChild(el('circle', { cx: set[1].x, cy: set[1].y, r: 3, fill: color.dark }));
+  } else if (set.length === 1) {
+    canvas.appendChild(el('circle', { cx: set[0].x, cy: set[0].y, r: 5, fill: color.dark, stroke: '#fff', 'stroke-width': 1.2, class: cls || '' }));
+  }
+}
+
+function coreLabelPrefix(player, idx) {
+  const firstLabel = player.labels && player.labels[0] ? player.labels[0] : '';
+  const match = firstLabel.match(/^[A-Za-z]+/);
+  return match ? match[0] : `P${idx + 1}`;
+}
+
+function renderCoreVertexLabels(set, color, prefix) {
+  if (!state.show.labels || !set || set.length === 0 || set.length > 30) return;
+  if (set.length === 1) {
+    const p = set[0];
+    const t = el('text', {
+      x: p.x + 8,
+      y: p.y - 6,
+      'font-family': "'Courier New', monospace",
+      'font-size': 9,
+      fill: color.dark,
+      stroke: '#faf9f6',
+      'stroke-width': 2.4,
+      'paint-order': 'stroke',
+      'font-weight': 'bold',
+      'pointer-events': 'none'
+    });
+    t.textContent = `${prefix}C1`;
+    canvas.appendChild(t);
+    return;
+  }
+  const center = centroid(set);
+  set.forEach((p, idx) => {
+    const dx = p.x - center.x, dy = p.y - center.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const x = p.x + 10 * dx / len;
+    const y = p.y + 10 * dy / len;
+    const t = el('text', {
+      x,
+      y: y + 3,
+      'font-family': "'Courier New', monospace",
+      'font-size': 9,
+      fill: color.dark,
+      stroke: '#faf9f6',
+      'stroke-width': 2.4,
+      'paint-order': 'stroke',
+      'font-weight': 'bold',
+      'pointer-events': 'none'
+    });
+    t.textContent = `${prefix}C${idx + 1}`;
+    canvas.appendChild(t);
+  });
+}
+
+function renderConstructionLines(player, color) {
+  const members = player.members;
+  const hull = exactConvexHull(members.map(ptFromNum)).map(ptToNum);
+  if (hull.length >= 3) {
+    canvas.appendChild(el('path', {
+      d: pathD(hull),
+      fill: 'none',
+      stroke: color.dark,
+      'stroke-width': 1.1,
+      'stroke-dasharray': '6 4',
+      opacity: 0.78
+    }));
+  } else if (hull.length === 2) {
+    canvas.appendChild(el('line', {
+      x1: hull[0].x, y1: hull[0].y, x2: hull[1].x, y2: hull[1].y,
+      stroke: color.dark,
+      'stroke-width': 1.1,
+      'stroke-dasharray': '6 4',
+      opacity: 0.78
+    }));
+  }
+  const seenChords = new Set();
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const A = members[i], B = members[j];
+      const aQ = ptFromNum(A), bQ = ptFromNum(B);
+      if (ptEqQ(aQ, bQ)) continue;
+      const k1 = ptKeyQ(aQ), k2 = ptKeyQ(bQ);
+      const chordKey = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+      if (seenChords.has(chordKey)) continue;
+      seenChords.add(chordKey);
+      const divider = isQDividerChord(A, B, player);
+      canvas.appendChild(el('line', {
+        x1: A.x, y1: A.y, x2: B.x, y2: B.y,
+        stroke: divider ? color.dark : color.stroke,
+        'stroke-width': divider ? 1.05 : 0.55,
+        opacity: divider ? 0.48 : 0.14,
+        'stroke-linecap': 'round',
+        class: divider ? 'q-divider-chord' : 'member-chord'
+      }));
+    }
+  }
+}
+
+function renderBindingSupportLines(stats, seen) {
+  if (!stats || !stats.bindingLines || !stats.core || stats.core.length === 0) return;
+  for (const hp of stats.bindingLines) {
+    const aF = Frac.toNumber({ n: hp.a, d: 1n });
+    const bF = Frac.toNumber({ n: hp.b, d: 1n });
+    const cF = -Frac.toNumber({ n: hp.c, d: 1n });
+    const key = `${hp.a},${hp.b},${hp.c}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const seg = clipInfiniteLine(aF, bF, cF);
+    if (!seg) continue;
+    canvas.appendChild(el('line', {
+      x1: seg[0].x, y1: seg[0].y, x2: seg[1].x, y2: seg[1].y,
+      stroke: '#2b2b2b',
+      'stroke-width': 0.85,
+      'stroke-dasharray': '4 3',
+      opacity: 0.42,
+      'pointer-events': 'none'
+    }));
+  }
+}
+
+const _geomCache = {
+  playerKeys: ['', '', ''],
+  geometries: [null, null, null],
+  legKey: '',
+  legStats: null,
+  instKey: '',
+  instStats: null
+};
+
+function playerFingerprint(p) {
+  let s = String(p.q) + ':';
+  for (let i = 0; i < p.members.length; i++) {
+    s += p.members[i].x + ',' + p.members[i].y + ';';
+  }
+  return s;
+}
+
+function renderCanvas() {
+  canvas.innerHTML = '';
+  const grid = el('g', { stroke: '#e8e6e0', 'stroke-width': 0.5 });
+  for (let x = 0; x <= W; x += 40) grid.appendChild(el('line', { x1: x, y1: 0, x2: x, y2: H }));
+  for (let y = 0; y <= H; y += 40) grid.appendChild(el('line', { x1: 0, y1: y, x2: W, y2: y }));
+  canvas.appendChild(grid);
+
+  const activePlayers = state.players.slice(0, state.numPlayers);
+  const geometries = [];
+  const pKeys = [];
+  state.lastIndividualWinsetStats = [];
+  let firstIndividualWinset = null;
+
+  for (let i = 0; i < state.numPlayers; i++) {
+    const p = state.players[i], c = PLAYER_COLORS[i];
+    clampQ(p);
+    const key = playerFingerprint(p);
+    pKeys.push(key);
+    let geom;
+    if (_geomCache.playerKeys[i] === key && _geomCache.geometries[i]) {
+      geom = _geomCache.geometries[i];
+    } else {
+      const coreRes = computeExactCore([p]);
+      const yolk = computeExactYolk(p.members);
+      const medianLines = computeMajorityMedianLines(p.members, yolk);
+      geom = {
+        core: coreRes.core,
+        coreQ: coreRes.coreQ,
+        coreStats: coreRes,
+        medianLines,
+        yolk
+      };
+      _geomCache.playerKeys[i] = key;
+      _geomCache.geometries[i] = geom;
+    }
+    geometries[i] = geom;
+    const individual = computeExactWinset([p], state.sq, geom.coreStats);
+    if (i === 0) firstIndividualWinset = individual;
+    state.lastIndividualWinsetStats[i] = {
+      nonEmpty: individual.nonEmpty,
+      area: individual.area,
+      witness: individual.witness
+    };
+    if (state.show.individualWinsets && individual.d) {
+      canvas.appendChild(el('path', { d: individual.d, fill: c.light, stroke: 'none', 'fill-rule': 'nonzero', opacity: 0.85 }));
+      canvas.appendChild(el('path', { d: individual.d, fill: 'none', stroke: c.stroke, 'stroke-width': 0.7, 'stroke-dasharray': '3 3', opacity: 0.65 }));
+    }
+  }
+  state.lastPlayerGeometries = geometries;
+
+  state.lastLegislativeCore = [];
+  state.lastLegislativeCoreStats = null;
+  state.lastInstitutionalCore = [];
+  state.lastInstitutionalCoreStats = null;
+
+  let institutional;
+  if (state.numPlayers === 1) {
+    institutional = geometries[0].coreStats;
+  } else {
+    const instKey = pKeys.join('|');
+    if (_geomCache.instKey === instKey && _geomCache.instStats) {
+      institutional = _geomCache.instStats;
+    } else {
+      institutional = computeExactCore(activePlayers);
+      _geomCache.instKey = instKey;
+      _geomCache.instStats = institutional;
+    }
+  }
+  state.lastInstitutionalCore = institutional.core;
+  state.lastInstitutionalCoreStats = institutional;
+  if (state.show.institutionalCore) {
+    renderSet(state.lastInstitutionalCore, INSTITUTIONAL_CORE_COLOR, 'institutional-core');
+  }
+
+  if (state.numPlayers > 1) {
+    let legislative;
+    if (state.numPlayers === 2) {
+      legislative = institutional;
+    } else {
+      const legKey = pKeys[0] + '|' + pKeys[1];
+      if (_geomCache.legKey === legKey && _geomCache.legStats) {
+        legislative = _geomCache.legStats;
+      } else {
+        legislative = computeExactCore(activePlayers.slice(0, 2));
+        _geomCache.legKey = legKey;
+        _geomCache.legStats = legislative;
+      }
+    }
+    state.lastLegislativeCore = legislative.core;
+    state.lastLegislativeCoreStats = legislative;
+    if (state.show.legislativeCore) {
+      renderSet(state.lastLegislativeCore, LEGISLATIVE_CORE_COLOR, 'legislative-core');
+    }
+  }
+
+  const commonRender = state.numPlayers === 1
+    ? firstIndividualWinset
+    : computeExactWinset(activePlayers, state.sq, institutional);
+
+  state.lastWinsetStats = {
+    nonEmpty: commonRender.nonEmpty,
+    area: commonRender.area,
+    witness: commonRender.witness
+  };
+  if (state.show.winset && commonRender.d) {
+    canvas.appendChild(el('path', { d: commonRender.d, fill: 'rgba(39,174,96,0.22)', stroke: '#27ae60', 'stroke-width': 0.9, 'fill-rule': 'nonzero', 'stroke-opacity': 0.65 }));
+  }
+
+  if (state.show.paretoSets) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      const p = state.players[i], c = PLAYER_COLORS[i];
+      const hull = exactConvexHull(p.members.map(ptFromNum)).map(ptToNum);
+      if (hull.length >= 3) {
+        canvas.appendChild(el('path', { d: pathD(hull), fill: c.light, stroke: c.dark, 'stroke-width': 1.2, 'stroke-dasharray': '5 3', opacity: 0.85 }));
+      } else if (hull.length === 2) {
+        canvas.appendChild(el('line', { x1: hull[0].x, y1: hull[0].y, x2: hull[1].x, y2: hull[1].y, stroke: c.dark, 'stroke-width': 1.2, 'stroke-dasharray': '5 3' }));
+      } else if (hull.length === 1) {
+        canvas.appendChild(el('circle', { cx: hull[0].x, cy: hull[0].y, r: 10, fill: c.light, stroke: c.dark, 'stroke-width': 1.2, 'stroke-dasharray': '3 2' }));
+      }
+    }
+  }
+
+  if (state.show.constructionLines) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      renderConstructionLines(state.players[i], PLAYER_COLORS[i]);
+    }
+  }
+
+  if (state.show.projectionHelpers && state.numPlayers > 1) {
+    const seen = new Set();
+    renderBindingSupportLines(state.lastLegislativeCoreStats, seen);
+    renderBindingSupportLines(state.lastInstitutionalCoreStats, seen);
+  }
+
+  if (state.show.medianLines) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      const c = PLAYER_COLORS[i], geom = geometries[i];
+      geom.medianLines.forEach(m => {
+        const seg = clipInfiniteLine(m.a, m.b, m.c);
+        if (!seg) return;
+        const binding = geom.yolk && Math.abs(Math.abs(m.a * geom.yolk.x + m.b * geom.yolk.y + m.c) - geom.yolk.r) <= 1e-2;
+        canvas.appendChild(el('line', {
+          x1: seg[0].x, y1: seg[0].y, x2: seg[1].x, y2: seg[1].y,
+          stroke: c.dark,
+          'stroke-width': binding ? 1.3 : 0.7,
+          opacity: binding ? 0.55 : 0.14
+        }));
+      });
+    }
+  }
+
+  if (state.show.qCores) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      renderSet(geometries[i].core, CORE_COLORS[i], 'q-core');
+      renderCoreVertexLabels(geometries[i].core, CORE_COLORS[i], coreLabelPrefix(state.players[i], i));
+    }
+  }
+  if (state.show.aggregateCoreLabels && state.show.legislativeCore) {
+    renderCoreVertexLabels(state.lastLegislativeCore, LEGISLATIVE_CORE_COLOR, 'LG');
+  }
+  if (state.show.aggregateCoreLabels && state.show.institutionalCore) {
+    renderCoreVertexLabels(state.lastInstitutionalCore, INSTITUTIONAL_CORE_COLOR, 'C');
+  }
+
+  if (state.show.yolks) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      const yolk = geometries[i].yolk;
+      if (!yolk) continue;
+      if (yolk.r > 0.5) {
+        canvas.appendChild(el('circle', { cx: yolk.x, cy: yolk.y, r: yolk.r, fill: YOLK_COLOR.medium, stroke: YOLK_COLOR.stroke, 'stroke-width': 2, 'stroke-dasharray': '6 3' }));
+      }
+      canvas.appendChild(el('circle', { cx: yolk.x, cy: yolk.y, r: 4, fill: YOLK_COLOR.dark, stroke: '#fff', 'stroke-width': 1.2 }));
+      const t = el('text', { x: yolk.x + 8, y: yolk.y - 8, 'font-family': "'Courier New', monospace", 'font-size': 11, fill: YOLK_COLOR.dark, 'font-weight': 'bold', 'pointer-events': 'none' });
+      t.textContent = state.numPlayers > 1 ? `Y${i + 1}` : 'Y';
+      canvas.appendChild(t);
+    }
+  }
+
+  if (state.show.sq) {
+    canvas.appendChild(el('line', { x1: state.sq.x - 10, y1: state.sq.y, x2: state.sq.x + 10, y2: state.sq.y, stroke: '#c0392b', 'stroke-width': 2, 'pointer-events': 'none' }));
+    canvas.appendChild(el('line', { x1: state.sq.x, y1: state.sq.y - 10, x2: state.sq.x, y2: state.sq.y + 10, stroke: '#c0392b', 'stroke-width': 2, 'pointer-events': 'none' }));
+    canvas.appendChild(el('circle', { cx: state.sq.x, cy: state.sq.y, r: 7, fill: '#c0392b', stroke: '#7d2018', 'stroke-width': 1.5, style: 'cursor: grab' }));
+    const sqLabel = el('text', { x: state.sq.x + 11, y: state.sq.y - 10, 'font-family': "'Courier New', monospace", 'font-size': 12, fill: '#c0392b', 'font-weight': 'bold', 'pointer-events': 'none' });
+    sqLabel.textContent = 'SQ';
+    canvas.appendChild(sqLabel);
+  }
+
+  if (state.show.idealPoints) {
+    for (let i = 0; i < state.numPlayers; i++) {
+      const p = state.players[i], c = PLAYER_COLORS[i];
+      const r = p.members.length <= 7 ? 7 : p.members.length <= 10 ? 6 : 5;
+      const isFocused = state.numPlayers > 1 && i === state.activePlayer;
+      p.members.forEach((m, j) => {
+        if (isFocused) {
+          canvas.appendChild(el('circle', { cx: m.x, cy: m.y, r: r + 4.5, fill: 'none', stroke: c.stroke, 'stroke-width': 1.5, opacity: 0.36, 'pointer-events': 'none' }));
+        }
+        canvas.appendChild(el('circle', { cx: m.x, cy: m.y, r, fill: c.fill, stroke: c.dark, 'stroke-width': 1.35, style: 'cursor: grab' }));
+        if (state.show.labels && p.members.length <= 20) {
+          const t = el('text', { x: m.x + r + 3, y: m.y + 4, 'font-family': "'Courier New', monospace", 'font-size': 10, fill: c.dark, 'pointer-events': 'none' });
+          t.textContent = p.labels && p.labels[j] ? p.labels[j] : (state.numPlayers > 1 ? `${i + 1}.${j + 1}` : `${j + 1}`);
+          canvas.appendChild(t);
+        }
+      });
+    }
+  }
+
+  if (state.addMode && state.pendingMemberClick && state.pendingMemberClick.player < state.numPlayers) {
+    const p = state.players[state.pendingMemberClick.player], c = PLAYER_COLORS[state.pendingMemberClick.player];
+    if (p.members.length + 2 <= MAX_MEMBERS) {
+      const ghost = state.pendingMemberClick;
+      canvas.appendChild(el('circle', { cx: ghost.x, cy: ghost.y, r: 7, fill: c.fill, stroke: c.dark, 'stroke-width': 1.35, opacity: 0.35, 'pointer-events': 'none' }));
+      canvas.appendChild(el('circle', { cx: ghost.x, cy: ghost.y, r: 15, fill: 'none', stroke: c.stroke, 'stroke-width': 1, 'stroke-dasharray': '4 3', opacity: 0.45, 'pointer-events': 'none' }));
+    }
+  }
+
+  if (state.addMode) {
+    const c = PLAYER_COLORS[state.activePlayer];
+    const badgeLabel = `adding to ${bodyShortName(state.activePlayer)}`;
+    const badgeW = Math.max(128, badgeLabel.length * 7.2 + 30);
+    canvas.appendChild(el('rect', { x: 10, y: 10, width: badgeW, height: 24, fill: '#fff', stroke: c.stroke, 'stroke-width': 1.5, rx: 3 }));
+    canvas.appendChild(el('rect', { x: 15, y: 15, width: 14, height: 14, fill: c.fill, stroke: c.dark, 'stroke-width': 1, rx: 2 }));
+    const txt = el('text', { x: 34, y: 26, 'font-family': "'Courier New', monospace", 'font-size': 11, fill: '#333', 'pointer-events': 'none' });
+    txt.textContent = badgeLabel;
+    canvas.appendChild(txt);
+  }
+}
+
+function ratio(e) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect || rect.width <= 0 || rect.height <= 0) return { x: W / 2, y: H / 2 };
+  return { x: (e.clientX - rect.left) * W / rect.width, y: (e.clientY - rect.top) * H / rect.height };
+}
+function findSQ(pos, threshold = 14) { return Math.hypot(state.sq.x - pos.x, state.sq.y - pos.y) <= threshold; }
+function findMember(pos, threshold = 14) {
+  let best = null, bestD = threshold;
+  for (let i = 0; i < state.numPlayers; i++) {
+    const p = state.players[i];
+    for (let j = 0; j < p.members.length; j++) {
+      const d = Math.hypot(p.members[j].x - pos.x, p.members[j].y - pos.y);
+      if (d < bestD) { best = { type: 'member', player: i, member: j }; bestD = d; }
+    }
+  }
+  return best;
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const pos = ratio(e);
+  state.mouseDownPos = pos;
+  state.mouseMoved = false;
+  if (state.show.sq && findSQ(pos)) { state.dragging = { type: 'sq' }; document.body.classList.add('dragging'); return; }
+  const found = findMember(pos);
+  if (found) {
+    if (!state.addMode && state.activePlayer !== found.player) {
+      state.activePlayer = found.player;
+      state.pendingMemberClick = null;
+      renderAll();
+    }
+    state.dragging = found;
+    document.body.classList.add('dragging');
+  }
+});
+window.addEventListener('mousemove', e => {
+  if (!state.dragging) return;
+  const pos = ratio(e);
+  if (state.mouseDownPos && Math.hypot(pos.x - state.mouseDownPos.x, pos.y - state.mouseDownPos.y) > 2) state.mouseMoved = true;
+  const x = Math.max(8, Math.min(W - 8, pos.x));
+  const y = Math.max(8, Math.min(H - 8, pos.y));
+  if (state.dragging.type === 'sq') { state.sq.x = x; state.sq.y = y; }
+  else {
+    const m = state.players[state.dragging.player].members[state.dragging.member];
+    m.x = x; m.y = y;
+  }
+  renderAll();
+});
+function clearDrag() { state.dragging = null; state.mouseDownPos = null; state.mouseMoved = false; document.body.classList.remove('dragging'); }
+canvas.addEventListener('mouseup', e => {
+  const wasDragging = !!state.dragging;
+  const wasClick = state.mouseDownPos && !state.mouseMoved;
+  if (state.addMode && !wasDragging && wasClick) {
+    const pos = ratio(e);
+    if (!(state.show.sq && findSQ(pos)) && !findMember(pos)) {
+      const p = state.players[state.activePlayer];
+      if (state.activePlayer < state.numPlayers && p.members.length + 2 <= MAX_MEMBERS) {
+        if (!state.pendingMemberClick || state.pendingMemberClick.player !== state.activePlayer) {
+          state.pendingMemberClick = { player: state.activePlayer, x: pos.x, y: pos.y };
+        } else {
+          const prevRule = effectiveRule(p);
+          p.members.push({ x: state.pendingMemberClick.x, y: state.pendingMemberClick.y });
+          p.members.push({ x: pos.x, y: pos.y });
+          p.labels = [];
+          state.activePreset = null;
+          state.pendingMemberClick = null;
+          syncQuotaAfterMemberChange(p, prevRule);
+        }
+      }
+    }
+  }
+  clearDrag(); renderAll();
+});
+window.addEventListener('mouseup', () => { if (state.dragging || state.mouseDownPos) { clearDrag(); renderAll(); } });
+canvas.addEventListener('dblclick', e => {
+  const pos = ratio(e);
+  const found = findMember(pos);
+  if (found) {
+    const p = state.players[found.player];
+    if (p.members.length - 2 >= MIN_MEMBERS) {
+      let nearIdx = -1, nearDist = Infinity;
+      const hit = p.members[found.member];
+      for (let i = 0; i < p.members.length; i++) {
+        if (i === found.member) continue;
+        const d = Math.hypot(p.members[i].x - hit.x, p.members[i].y - hit.y);
+        if (d < nearDist) { nearIdx = i; nearDist = d; }
+      }
+      if (nearIdx >= 0) {
+        const prevRule = effectiveRule(p);
+        [found.member, nearIdx].sort((a, b) => b - a).forEach(idx => p.members.splice(idx, 1));
+        p.labels = [];
+        state.activePreset = null;
+        state.activePlayer = found.player;
+        state.pendingMemberClick = null;
+        syncQuotaAfterMemberChange(p, prevRule);
+        renderAll();
+      }
+    }
+  }
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    state.addMode = false;
+    state.pendingMemberClick = null;
+    clearDrag();
+    renderAll();
+  }
+});
+
+const _controlsCache = {
+  structureKey: '',
+  tabBtns: [],
+  cards: []
+};
+
+function makeControlEl(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (!node.dataset) node.dataset = {};
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function buildBodyCardDOM(i) {
+  const c = PLAYER_COLORS[i];
+  const card = makeControlEl('div', `card player-card p${i}`);
+
+  const header = makeControlEl('div', 'player-header');
+  const titleWrap = makeControlEl('strong');
+  const dot = makeControlEl('span');
+  dot.style.display = 'inline-block';
+  dot.style.width = '11px';
+  dot.style.height = '11px';
+  dot.style.background = c.stroke;
+  dot.style.verticalAlign = 'middle';
+  dot.style.borderRadius = '2px';
+  dot.style.marginRight = '6px';
+  const titleText = makeControlEl('span');
+  titleWrap.appendChild(dot);
+  titleWrap.appendChild(titleText);
+  const statsSpan = makeControlEl('span', 'player-stats');
+  header.appendChild(titleWrap);
+  header.appendChild(statsSpan);
+  card.appendChild(header);
+
+  const ruleSeg = makeControlEl('div', `seg p${i}`);
+  ruleSeg.dataset.player = String(i);
+  ruleSeg.dataset.kind = 'rule';
+  const ruleBtns = {};
+  for (const r of RULES) {
+    const rb = makeControlEl('button', '', r.label);
+    rb.type = 'button';
+    rb.dataset.rule = r.key;
+    rb.addEventListener('click', () => {
+      state.activePlayer = i;
+      state.pendingMemberClick = null;
+      state.activePreset = null;
+      setRule(state.players[i], r.key);
+      renderAll();
+    });
+    ruleSeg.appendChild(rb);
+    ruleBtns[r.key] = rb;
+  }
+  card.appendChild(ruleSeg);
+
+  const setQuotaVal = val => {
+    const p = state.players[i];
+    state.activePlayer = i;
+    state.pendingMemberClick = null;
+    state.activePreset = null;
+    p.q = Math.max(1, Math.min(p.members.length, Math.round(parseInt(val, 10) || 1)));
+    p.rule = ruleFromQ(p);
+    renderAll();
+  };
+
+  const qField = makeControlEl('div', 'field');
+  const qLabel = makeControlEl('label', '', 'Quota q');
+  const qSlider = makeControlEl('input');
+  qSlider.type = 'range';
+  qSlider.min = '1';
+  qSlider.dataset.player = String(i);
+  qSlider.dataset.kind = 'qslider';
+  qSlider.addEventListener('input', () => setQuotaVal(qSlider.value));
+
+  const qMinus = makeControlEl('button', 'step-btn', '−');
+  qMinus.type = 'button';
+  qMinus.title = 'Decrease quota by 1';
+  qMinus.addEventListener('click', () => setQuotaVal(state.players[i].q - 1));
+
+  const qNum = makeControlEl('input');
+  qNum.type = 'number';
+  qNum.min = '1';
+  qNum.dataset.player = String(i);
+  qNum.dataset.kind = 'qnum';
+  qNum.addEventListener('change', () => setQuotaVal(qNum.value));
+
+  const qPlus = makeControlEl('button', 'step-btn', '+');
+  qPlus.type = 'button';
+  qPlus.title = 'Increase quota by 1';
+  qPlus.addEventListener('click', () => setQuotaVal(state.players[i].q + 1));
+
+  qField.appendChild(qLabel);
+  qField.appendChild(qSlider);
+  qField.appendChild(qMinus);
+  qField.appendChild(qNum);
+  qField.appendChild(qPlus);
+  card.appendChild(qField);
+
+  const miniNote = makeControlEl('div', 'mini-note');
+  card.appendChild(miniNote);
+
+  const setMemberCountVal = val => {
+    const p = state.players[i];
+    state.activePlayer = i;
+    const v = forceOddMemberCount(parseInt(val, 10) || MIN_MEMBERS);
+    const oldRule = effectiveRule(p);
+    const cur = p.members.length;
+    if (v > cur) {
+      for (let k = cur; k < v; k++) {
+        const last = p.members[p.members.length - 1] || { x: 360, y: 240 };
+        p.members.push({ x: Math.max(8, Math.min(W - 8, last.x + 18)), y: Math.max(8, Math.min(H - 8, last.y + 13)) });
+      }
+    } else if (v < cur) {
+      p.members = p.members.slice(0, v);
+    }
+    p.labels = [];
+    state.activePreset = null;
+    state.pendingMemberClick = null;
+    syncQuotaAfterMemberChange(p, oldRule);
+    renderAll();
+  };
+
+  const nField = makeControlEl('div', 'field');
+  const nLabel = makeControlEl('label', '', 'Members');
+  const nSlider = makeControlEl('input');
+  nSlider.type = 'range';
+  nSlider.min = String(MIN_MEMBERS);
+  nSlider.max = String(MAX_MEMBERS);
+  nSlider.step = '2';
+  nSlider.dataset.player = String(i);
+  nSlider.dataset.kind = 'nslider';
+  nSlider.addEventListener('input', () => setMemberCountVal(nSlider.value));
+
+  const nMinus = makeControlEl('button', 'step-btn', '−');
+  nMinus.type = 'button';
+  nMinus.title = 'Remove 2 members';
+  nMinus.addEventListener('click', () => setMemberCountVal(state.players[i].members.length - 2));
+
+  const nNum = makeControlEl('input');
+  nNum.type = 'number';
+  nNum.min = String(MIN_MEMBERS);
+  nNum.max = String(MAX_MEMBERS);
+  nNum.step = '2';
+  nNum.dataset.player = String(i);
+  nNum.dataset.kind = 'nnum';
+  nNum.addEventListener('change', () => setMemberCountVal(nNum.value));
+
+  const nPlus = makeControlEl('button', 'step-btn', '+');
+  nPlus.type = 'button';
+  nPlus.title = 'Add 2 members';
+  nPlus.addEventListener('click', () => setMemberCountVal(state.players[i].members.length + 2));
+
+  nField.appendChild(nLabel);
+  nField.appendChild(nSlider);
+  nField.appendChild(nMinus);
+  nField.appendChild(nNum);
+  nField.appendChild(nPlus);
+  card.appendChild(nField);
+
+  const actions = makeControlEl('div', 'card-actions');
+  const addPairBtn = makeControlEl('button', `add-toggle p${i}`);
+  addPairBtn.type = 'button';
+  addPairBtn.dataset.player = String(i);
+  addPairBtn.dataset.kind = 'addpair';
+  addPairBtn.addEventListener('click', () => {
+    if (state.addMode && state.activePlayer === i) {
+      state.addMode = false;
+    } else {
+      state.activePlayer = i;
+      state.addMode = true;
+    }
+    state.pendingMemberClick = null;
+    renderAll();
+  });
+
+  const genBtn = makeControlEl('button', 'gen-btn');
+  genBtn.type = 'button';
+  genBtn.dataset.player = String(i);
+  genBtn.dataset.kind = 'gen';
+  genBtn.addEventListener('click', () => {
+    const p = state.players[i];
+    state.activePlayer = i;
+    state.pendingMemberClick = null;
+    state.activePreset = null;
+    p.members = layoutPlayer(i, p.members.length, state.numPlayers);
+    p.labels = [];
+    clampQ(p);
+    renderAll();
+  });
+
+  actions.appendChild(addPairBtn);
+  actions.appendChild(genBtn);
+  card.appendChild(actions);
+
+  return {
+    i,
+    card,
+    titleText,
+    statsSpan,
+    ruleBtns,
+    qSlider,
+    qMinus,
+    qNum,
+    qPlus,
+    miniNote,
+    nSlider,
+    nMinus,
+    nNum,
+    nPlus,
+    addPairBtn,
+    genBtn
+  };
+}
+
+function updateBodyCardDOM(ref) {
+  const i = ref.i;
+  const p = state.players[i];
+  clampQ(p);
+  const n = p.members.length;
+  const activeRule = effectiveRule(p);
+  const isFocused = i === state.activePlayer;
+
+  ref.card.className = `card player-card p${i}${isFocused ? ' focused' : ''}`;
+  ref.titleText.textContent = bodyFullTitle(i);
+  ref.statsSpan.textContent = `q=${p.q} / n=${n}`;
+
+  for (const r of RULES) {
+    if (ref.ruleBtns[r.key]) {
+      ref.ruleBtns[r.key].className = activeRule === r.key ? 'active' : '';
+    }
+  }
+
+  ref.qSlider.max = String(n);
+  ref.qSlider.value = String(p.q);
+  ref.qNum.max = String(n);
+  ref.qNum.value = String(p.q);
+  ref.qMinus.disabled = p.q <= 1;
+  ref.qPlus.disabled = p.q >= n;
+
+  ref.miniNote.textContent = `${RULE_LABEL[activeRule]} · simple=${simpleQ(n)}, 2/3=${twoThirdsQ(n)}, 3/4=${qualifiedQ(n)}, unanim=${n}`;
+
+  ref.nSlider.value = String(n);
+  ref.nNum.value = String(n);
+  ref.nMinus.disabled = n <= MIN_MEMBERS;
+  ref.nPlus.disabled = n >= MAX_MEMBERS;
+
+  const isAddingThis = state.addMode && state.activePlayer === i;
+  ref.addPairBtn.id = isFocused ? 'addMode' : '';
+  ref.addPairBtn.className = `add-toggle p${i}${isAddingThis ? ' active' : ''}`;
+  ref.addPairBtn.disabled = n + 2 > MAX_MEMBERS;
+  ref.addPairBtn.textContent = n + 2 > MAX_MEMBERS
+    ? `Max members (${MAX_MEMBERS})`
+    : (isAddingThis ? 'Done adding pair' : '+ Add member pair');
+  ref.genBtn.textContent = `Symmetrize (${n})`;
+}
+
+function renderStatusBanner(stable) {
+  const banner = document.getElementById('statusBanner');
+  if (banner) {
+    banner.innerHTML = '';
+    const left = makeControlEl('div', 'status-banner-bodies');
+    for (let i = 0; i < state.numPlayers; i++) {
+      const p = state.players[i], c = PLAYER_COLORS[i];
+      const pill = makeControlEl('button', `body-pill p${i}${i === state.activePlayer ? ' active' : ''}`);
+      pill.type = 'button';
+      const dot = makeControlEl('span', 'body-dot');
+      dot.style.background = c.stroke;
+      const txt = makeControlEl('span', '', `${bodyShortName(i)} · ${p.q}/${p.members.length}`);
+      pill.appendChild(dot);
+      pill.appendChild(txt);
+      pill.addEventListener('click', () => {
+        state.activePlayer = i;
+        state.pendingMemberClick = null;
+        renderAll();
+      });
+      left.appendChild(pill);
+    }
+    const right = makeControlEl('span', `status-pill ${stable ? 'stable' : 'unstable'}`);
+    right.textContent = stable
+      ? 'SQ Stable (in core · winset ∅)'
+      : `SQ Amendable (${state.lastWinsetStats.area < 0.01 ? '< 0.01' : state.lastWinsetStats.area.toFixed(0)} u²)`;
+    banner.appendChild(left);
+    banner.appendChild(right);
+  }
+
+  const addBar = document.getElementById('addModeBanner');
+  if (addBar) {
+    if (state.addMode && state.activePlayer < state.numPlayers) {
+      addBar.className = `add-mode-bar p${state.activePlayer}`;
+      addBar.innerHTML = '';
+      const msg = makeControlEl(
+        'span',
+        '',
+        `Adding member pair to ${bodyFullTitle(state.activePlayer)} — click ${state.pendingMemberClick ? 'second' : 'first'} point on canvas`
+      );
+      const doneBtn = makeControlEl('button', 'add-mode-done', 'Done (Esc)');
+      doneBtn.type = 'button';
+      doneBtn.addEventListener('click', () => {
+        state.addMode = false;
+        state.pendingMemberClick = null;
+        renderAll();
+      });
+      addBar.appendChild(msg);
+      addBar.appendChild(doneBtn);
+    } else {
+      addBar.className = 'add-mode-bar hide';
+      addBar.innerHTML = '';
+    }
+  }
+}
+
+function renderControls() {
+  if (state.activePlayer >= state.numPlayers) state.activePlayer = Math.max(0, state.numPlayers - 1);
+
+  document.querySelectorAll('#numPlayers button').forEach(b => b.classList.toggle('active', parseInt(b.dataset.n) === state.numPlayers));
+  document.querySelectorAll('[data-preset]').forEach(btn => btn.classList.toggle('active', btn.dataset.preset === state.activePreset));
+  document.getElementById('addingTo').classList.remove('hide');
+
+  const toggleAllBtn = document.getElementById('toggleAllCards');
+  if (toggleAllBtn) {
+    toggleAllBtn.classList.toggle('hide', state.numPlayers <= 1);
+    toggleAllBtn.textContent = state.showAllCards ? 'Tabbed view' : 'Show all';
+    toggleAllBtn.onclick = () => {
+      state.showAllCards = !state.showAllCards;
+      renderAll();
+    };
+  }
+
+  const tabs = document.getElementById('playerTabs');
+  const pc = document.getElementById('playerCards');
+  tabs.classList.toggle('hide', state.numPlayers <= 1);
+
+  const visibleIndices = (state.numPlayers > 1 && state.showAllCards)
+    ? Array.from({ length: state.numPlayers }, (_, idx) => idx)
+    : [state.activePlayer];
+  const structureKey = `${state.numPlayers}:${state.showAllCards ? 'all' : state.activePlayer}`;
+
+  if (_controlsCache.structureKey !== structureKey) {
+    _controlsCache.structureKey = structureKey;
+    _controlsCache.tabBtns = [];
+    _controlsCache.cards = [];
+    tabs.innerHTML = '';
+    pc.innerHTML = '';
+
+    for (let i = 0; i < state.numPlayers; i++) {
+      const b = makeControlEl('button');
+      b.type = 'button';
+      b.dataset.player = String(i);
+      b.addEventListener('click', () => {
+        state.activePlayer = i;
+        state.pendingMemberClick = null;
+        renderAll();
+      });
+      tabs.appendChild(b);
+      _controlsCache.tabBtns.push(b);
+    }
+
+    for (const idx of visibleIndices) {
+      const ref = buildBodyCardDOM(idx);
+      pc.appendChild(ref.card);
+      _controlsCache.cards.push(ref);
+    }
+  }
+
+  for (let i = 0; i < state.numPlayers; i++) {
+    const b = _controlsCache.tabBtns[i];
+    if (b) {
+      const p = state.players[i];
+      b.className = 'p' + i + (state.activePlayer === i ? ' active' : '');
+      b.textContent = `${bodyShortName(i)} (${p.q}/${p.members.length})`;
+    }
+  }
+  for (const ref of _controlsCache.cards) {
+    updateBodyCardDOM(ref);
+  }
+
+  document.querySelectorAll('.layer-toggle').forEach(t => {
+    const layer = t.dataset.layer;
+    const check = t.querySelector('input[type="checkbox"]');
+    t.classList.toggle('off', !state.show[layer]);
+    if (check) {
+      check.checked = !!state.show[layer];
+      check.onchange = () => { state.show[layer] = check.checked; renderAll(); };
+    }
+  });
+
+  const instSw = document.getElementById('swatch-inst-core');
+  if (instSw) { instSw.style.background = INSTITUTIONAL_CORE_COLOR.medium; instSw.style.borderColor = INSTITUTIONAL_CORE_COLOR.stroke; }
+  const legSw = document.getElementById('swatch-leg-core');
+  if (legSw) { legSw.style.background = LEGISLATIVE_CORE_COLOR.medium; legSw.style.borderColor = LEGISLATIVE_CORE_COLOR.stroke; }
+  const qSw = document.getElementById('swatch-qcore');
+  if (qSw) {
+    const cs = [];
+    for (let i = 0; i < state.numPlayers; i++) cs.push(CORE_COLORS[i].stroke);
+    qSw.style.background = state.numPlayers === 1 ? CORE_COLORS[0].medium : 'linear-gradient(45deg, ' + cs.join(', ') + ')';
+    qSw.style.borderColor = CORE_COLORS[0].stroke;
+  }
+  const constructSw = document.getElementById('swatch-construction');
+  if (constructSw) {
+    const cs = [];
+    for (let i = 0; i < state.numPlayers; i++) cs.push(PLAYER_COLORS[i].stroke);
+    constructSw.style.background = state.numPlayers === 1 ? PLAYER_COLORS[0].light : 'linear-gradient(45deg, ' + cs.join(', ') + ')';
+    constructSw.style.borderColor = PLAYER_COLORS[0].stroke;
+  }
+  const projSw = document.getElementById('swatch-projection');
+  if (projSw) { projSw.style.background = 'rgba(43,43,43,0.10)'; projSw.style.borderColor = '#2b2b2b'; }
+  const winSw = document.getElementById('swatch-winsets');
+  if (winSw) {
+    const cs = [];
+    for (let i = 0; i < state.numPlayers; i++) cs.push(PLAYER_COLORS[i].stroke);
+    winSw.style.background = state.numPlayers === 1 ? PLAYER_COLORS[0].light : 'linear-gradient(45deg, ' + cs.join(', ') + ')';
+    winSw.style.borderColor = PLAYER_COLORS[0].stroke;
+  }
+  const ySw = document.getElementById('swatch-yolk');
+  if (ySw) { ySw.style.background = YOLK_COLOR.medium; ySw.style.borderColor = YOLK_COLOR.stroke; }
+  const mSw = document.getElementById('swatch-median');
+  if (mSw) { mSw.style.background = 'transparent'; mSw.style.borderColor = PLAYER_COLORS[state.activePlayer].stroke; }
+  const pSw = document.getElementById('swatch-pareto');
+  if (pSw) pSw.style.borderColor = PLAYER_COLORS[0].stroke;
+
+  const comp = document.getElementById('computed');
+  let html = '';
+  const geometries = state.lastPlayerGeometries || [];
+  for (let i = 0; i < state.numPlayers; i++) {
+    const p = state.players[i], q = p.q;
+    const label = bodyShortName(i);
+    const geom = geometries[i];
+    const inCore = pointInExactConvexSet(state.sq, geom.coreQ);
+    const yolkStr = geom.yolk ? `(${geom.yolk.x.toFixed(0)}, ${geom.yolk.y.toFixed(0)}), r=${geom.yolk.r.toFixed(1)}` : '&empty;';
+    html += `<div class="row"><span class="label">${escapeHtml(label)} winset (${q}/${p.members.length})</span><span class="val">${describeWinsetArea(state.lastIndividualWinsetStats[i])}</span></div>`;
+    html += `<div class="row"><span class="label">${escapeHtml(label)} q-core</span><span class="val">${describeSetArea(geom.core)}</span></div>`;
+    html += `<div class="row"><span class="label">${escapeHtml(label)} yolk</span><span class="val">${yolkStr}</span></div>`;
+    html += `<div class="row"><span class="label">SQ in ${escapeHtml(label)} core?</span><span class="val ${inCore ? 'stable-yes' : 'stable-no'}">${inCore ? 'yes' : 'no'}</span></div>`;
+  }
+
+  const instStats = state.lastInstitutionalCoreStats;
+  const stable = instStats ? pointInExactConvexSet(state.sq, instStats.coreQ) : !state.lastWinsetStats.nonEmpty;
+  renderStatusBanner(stable);
+
+  html += `<div class="row"><span class="label">common passing winset</span><span class="val">${describeWinsetArea(state.lastWinsetStats)}</span></div>`;
+  if (state.numPlayers > 1) {
+    const legVal = state.show.legislativeCore ? describeSetArea(state.lastLegislativeCore) : 'hidden';
+    html += `<div class="row"><span class="label">legislative core</span><span class="val">${legVal}</span></div>`;
+    const coreName = state.numPlayers === 2 ? 'constitutional/legislative core' : 'constitutional core';
+    const coreVal = state.show.institutionalCore ? describeSetArea(state.lastInstitutionalCore) : 'hidden';
+    html += `<div class="row"><span class="label">${coreName}</span><span class="val">${coreVal}</span></div>`;
+    html += `<div class="row"><span class="label">construction status</span><span class="val status-exact">exact concurrent core</span></div>`;
+  }
+  html += `<div class="row"><span class="label">SQ institutionally stable?</span><span class="val ${stable ? 'stable-yes' : 'stable-no'}">${stable ? 'yes' : 'no'}</span></div>`;
+  comp.innerHTML = html;
+
+  const thresholdPanel = document.getElementById('thresholds');
+  let thresholdHtml = '';
+  for (let i = 0; i < state.numPlayers; i++) {
+    const p = state.players[i];
+    thresholdHtml += `<div class="row"><span class="label">${escapeHtml(bodyShortName(i))} quota</span><span class="val">${thresholdSummary(p.q, p.members.length)}</span></div>`;
+  }
+  thresholdPanel.innerHTML = thresholdHtml;
+
+  const constructionPanel = document.getElementById('constructionLog');
+  if (constructionPanel) constructionPanel.innerHTML = constructionLogHtml();
+}
+function renderAll() { renderCanvas(); renderControls(); }
+
+document.querySelectorAll('#numPlayers button').forEach(b => {
+  b.addEventListener('click', () => {
+    const oldNum = state.numPlayers;
+    const newNum = parseInt(b.dataset.n);
+    if (newNum !== oldNum) {
+      state.numPlayers = newNum;
+      state.addMode = false;
+      state.pendingMemberClick = null;
+      state.activePreset = null;
+      clearPlayerNames();
+      if (newNum > oldNum) state.activePlayer = newNum - 1;
+      else if (state.activePlayer >= newNum) state.activePlayer = newNum - 1;
+      for (let i = 0; i < newNum; i++) state.players[i].members = layoutPlayer(i, state.players[i].members.length, newNum);
+      if (newNum === 1) state.sq = { x: 600, y: 145 };
+      else if (newNum === 2) state.sq = { x: 360, y: 145 };
+      else state.sq = { x: 360, y: 240 };
+      if (newNum >= 2) state.show.institutionalCore = true;
+      state.show.constructionLines = true;
+      state.show.projectionHelpers = true;
+    }
+    renderAll();
+  });
+});
+document.getElementById('reset').addEventListener('click', () => {
+  state.addMode = false;
+  state.pendingMemberClick = null;
+  state.activePreset = null;
+  clearPlayerNames();
+  for (let i = 0; i < state.numPlayers; i++) state.players[i].members = layoutPlayer(i, state.players[i].members.length, state.numPlayers);
+  if (state.numPlayers === 1) state.sq = { x: 600, y: 145 };
+  else if (state.numPlayers === 2) state.sq = { x: 360, y: 145 };
+  else state.sq = { x: 360, y: 240 };
+  state.show.constructionLines = true;
+  state.show.projectionHelpers = true;
+  renderAll();
+});
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    applyFigurePreset(btn.dataset.preset);
+    renderAll();
+  });
+});
+
+window.SimulationMath = {
+  Frac,
+  ptFromNum,
+  ptToNum,
+  ptEqQ,
+  crossQ,
+  distSqQ,
+  exactConvexHull,
+  pointInExactConvexSet,
+  computeExactCore,
+  passesPlayerExactQ,
+  passesInstitutionExactQ,
+  findBeatingWitnessQ,
+  computeExactWinset,
+  computeExactYolk,
+  computeMajorityMedianLines,
+  isQDividerChord
+};
+
+renderAll();
+</script>
+</body>
+</html>

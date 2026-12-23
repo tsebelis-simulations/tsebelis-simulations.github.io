@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1D Preference Shift Simulator — Tsebelis Ch. 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f6f8;
+    --border: #dde0e8;
+    --border-light: #c8cdd8;
+    --text: #1a1d26;
+    --text-muted: #5c6478;
+    --text-dim: #98a0b4;
+    --accent: #4862e3;
+    --old-core: #c87a10;
+    --old-core-fill: rgba(200,122,16,0.14);
+    --new-core: #1a8a82;
+    --new-core-fill: rgba(26,138,130,0.12);
+    --amendable: #d63a3a;
+    --amendable-fill: rgba(214,58,58,0.12);
+    --displacement: #6c5ce7;
+    --displacement-fill: rgba(108,92,231,0.07);
+    --track: #ccd0da;
+    --tick: #b0b6c6;
+    --player-bg: #ffffff;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Newsreader', Georgia, serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .container { width: 100%; max-width: 920px; padding: 0 24px; }
+  .header { padding-top: 36px; }
+  .eyebrow {
+    font: 600 11px/1 'JetBrains Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: clamp(22px, 4vw, 32px); font-weight: 700; line-height: 1.2; margin-bottom: 6px; }
+  .subtitle { font-size: 15px; color: var(--text-muted); line-height: 1.55; max-width: 640px; margin-bottom: 28px; }
+  .subtitle em { color: var(--amendable); font-style: normal; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+  .btn-group { display: flex; gap: 4px; background: var(--surface); border-radius: 10px; padding: 4px; border: 1px solid var(--border); }
+  .btn-group button {
+    background: transparent; color: var(--text-muted); border: none; border-radius: 7px;
+    padding: 7px 14px; font: 500 12.5px/1 'JetBrains Mono', monospace;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-group button:hover { background: var(--border); }
+  .btn-group button.active { background: var(--accent); color: #fff; font-weight: 700; }
+  .btn-shift {
+    background: var(--surface); color: var(--text-muted); border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 8px 18px; font: 600 12.5px/1 'JetBrains Mono', monospace;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .btn-shift:hover { border-color: var(--border-light); }
+  .btn-shift.active { background: var(--new-core-fill); color: var(--new-core); border-color: var(--new-core); }
+  .btn-reset {
+    background: transparent; color: var(--text-dim); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 14px; font: 500 12px/1 'JetBrains Mono', monospace; cursor: pointer;
+  }
+  .btn-reset:hover { border-color: var(--border-light); }
+  .svg-wrap { background: var(--surface); border-radius: 16px; border: 1px solid var(--border); padding: 16px 0 8px; overflow: hidden; }
+  .svg-wrap svg { display: block; width: 100%; }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  .card { flex: 1 1 260px; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); padding: 16px 20px; }
+  .card-label { font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+  .card-body { font-size: 14.5px; line-height: 1.5; }
+  .card-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+  .explainer { margin-top: 20px; margin-bottom: 40px; }
+  details { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  summary {
+    padding: 14px 20px; cursor: pointer; font: 600 13px/1 'JetBrains Mono', monospace;
+    color: var(--text-muted); list-style: none; display: flex; align-items: center; gap: 8px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  .explainer-body { padding: 4px 20px 20px; font-size: 13.5px; color: var(--text-muted); line-height: 1.7; border-top: 1px solid var(--border); }
+  .explainer-body p { margin: 12px 0; }
+  .explainer-body strong { color: var(--text); }
+
+  /* Scoped navigation bar for hosted simulations */
+  .tsebelis-topbar {
+    width: 100%;
+    background: #1a2d4d;
+    color: #e6ecf5;
+    border-bottom: 1px solid #0f1d35;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  .tsebelis-topbar * {
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+  .tsebelis-topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 9px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+  }
+  .tsebelis-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tsebelis-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .tsebelis-topbar a {
+    color: #dce5f2;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .tsebelis-topbar a:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home {
+    color: #ffffff;
+    font-weight: 600;
+    padding-left: 0;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-home:hover {
+    background: transparent;
+    text-decoration: underline;
+  }
+  .tsebelis-topbar .tsebelis-topbar-sep {
+    color: rgba(255, 255, 255, 0.35);
+    user-select: none;
+  }
+  .tsebelis-topbar a.tsebelis-topbar-active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  @media (max-width: 720px) {
+    .tsebelis-topbar-inner { padding: 8px 14px; }
+    .tsebelis-topbar-right { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<nav class="tsebelis-topbar" aria-label="Simulation navigation">
+  <div class="tsebelis-topbar-inner">
+    <div class="tsebelis-topbar-left">
+      <a class="tsebelis-topbar-home" href="https://sites.lsa.umich.edu/tsebelis/">&larr; George Tsebelis</a>
+      <span class="tsebelis-topbar-sep" aria-hidden="true">|</span>
+      <a href="./">All Simulations</a>
+    </div>
+    <div class="tsebelis-topbar-right">
+      <a href="core-and-winset.html">Core &amp; Winset</a>
+      <a href="preference-shift.html" class="tsebelis-topbar-active" aria-current="page">1D Preference Shift</a>
+      <a href="yolk.html">The Yolk</a>
+    </div>
+  </div>
+</nav>
+
+
+<div class="container header">
+  <div class="eyebrow">Tsebelis — Changing the Rules, Ch. 2</div>
+  <h1>1D Preference Shift Simulator</h1>
+  <p class="subtitle">
+    Seven legislators on a line. Drag players, adjust the qualified majority, then shift
+    preferences to see which provisions become amendable and how far the constitution moves.
+    The key insight: <em>amendable set = old core − new core</em>. Under simple majority,
+    <span style="color:var(--displacement);font-weight:600">constitutional change</span> shows the equilibrium displacement from the old median to the new median (assuming amendments converge to the new core).
+  </p>
+</div>
+
+<div class="container">
+  <div class="controls">
+    <div class="btn-group" id="majorityGroup"></div>
+    <button class="btn-shift" id="shiftBtn" onclick="toggleShift()">○ Enable Shift Mode</button>
+    <button class="btn-reset" onclick="resetAll()">Reset</button>
+  </div>
+</div>
+
+<div class="container" id="svgContainer">
+  <div class="svg-wrap">
+    <svg id="mainSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<div class="container">
+  <div class="cards" id="cardsPanel"></div>
+</div>
+
+<div class="container explainer">
+  <details>
+    <summary><span style="font-size:16px">▸</span> How to read this diagram (Figures 2.1 &amp; 2.2)</summary>
+    <div class="explainer-body">
+      <p><strong>The Core</strong> is the set of constitutional provisions
+        that cannot be amended given the current rules and preferences. In one dimension,
+        it's the interval between the pivotal players who anchor the blocking coalition on each side.</p>
+      <p><strong>Qualified majority q/n:</strong> To amend, you need q out of
+        n legislators. A blocking minority of (n − q + 1) can prevent change. The core
+        runs from the (n − q + 1)th to the (q)th sorted position.</p>
+      <p><strong style="color:var(--amendable)">Amendable set = Old Core − New Core.</strong>
+        When preferences shift, provisions that were protected under the old core but fall outside
+        the new core become amendable. This is the strict game-theoretic concept: <em>what</em> can change.</p>
+      <p><strong style="color:var(--displacement)">Constitutional change</strong> (shown under simple majority)
+        measures the equilibrium displacement from the old median core to the new median core.
+        Under simple majority the core is a single point, so the amendable set is just that point.
+        Moving the median (for example, from 40 to 48) opens a symmetric majority winset — every
+        proposal in the open interval (40, 56) is closer to the new median than 40 and can defeat
+        the old status quo in a single vote, depending on who sets the agenda. The 8-unit
+        constitutional change span explicitly assumes open amendment or competitive proposals
+        converge to the new median equilibrium.</p>
+      <p><strong>Try it:</strong> Set to 4/7 (simple majority), enable shift mode, and inspect the
+        default shift from 40 to 48 (or drag player 5′). While any proposal in (40, 56) beats 40
+        in one vote, the purple <em>constitutional change</em> arrow shows the equilibrium distance
+        to the new core at 48. Now switch to 5/7: the core is an interval, so the amendable set
+        directly measures how much of the old core loses protection.</p>
+    </div>
+  </details>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================================
+// Module A: Exact Arbitrary-Precision Rational Arithmetic (BigInt)
+// ============================================================================
+const _f64Buf = new ArrayBuffer(8);
+const _f64View = new Float64Array(_f64Buf);
+const _u64View = new BigUint64Array(_f64Buf);
+
+function gcdBig(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+const Frac = {
+  ZERO: Object.freeze({ n: 0n, d: 1n }),
+  ONE: Object.freeze({ n: 1n, d: 1n }),
+  HALF: Object.freeze({ n: 1n, d: 2n }),
+  TWO: Object.freeze({ n: 2n, d: 1n }),
+
+  make(n, d = 1n) {
+    if (typeof n !== 'bigint') n = BigInt(n);
+    if (typeof d !== 'bigint') d = BigInt(d);
+    if (d === 0n) throw new RangeError('Division by zero in Frac.make');
+    if (n === 0n) return Frac.ZERO;
+    if (d < 0n) { n = -n; d = -d; }
+    if (d === 1n) return { n, d: 1n };
+    const g = gcdBig(n, d);
+    return { n: n / g, d: d / g };
+  },
+
+  fromNumber(x) {
+    if (typeof x !== 'number' || !Number.isFinite(x)) {
+      throw new RangeError(`Non-finite number in Frac.fromNumber: ${x}`);
+    }
+    if (x === 0) return Frac.ZERO;
+    _f64View[0] = x;
+    const bits = _u64View[0];
+    const sign = (bits >> 63n) ? -1n : 1n;
+    const expBits = Number((bits >> 52n) & 0x7ffn);
+    const mant = bits & ((1n << 52n) - 1n);
+    let sig = expBits === 0 ? mant : ((1n << 52n) | mant);
+    let exp = expBits === 0 ? -1074 : expBits - 1075;
+    while (exp < 0 && (sig & 1n) === 0n) {
+      sig >>= 1n;
+      exp++;
+    }
+    if (exp >= 0) return { n: sign * (sig << BigInt(exp)), d: 1n };
+    return { n: sign * sig, d: 1n << BigInt(-exp) };
+  },
+
+  toFrac(v) {
+    if (typeof v === 'number') return Frac.fromNumber(v);
+    if (v && typeof v === 'object' && typeof v.n === 'bigint' && typeof v.d === 'bigint') {
+      return Frac.make(v.n, v.d);
+    }
+    throw new TypeError(`Expected number or Frac, got ${v}`);
+  },
+
+  toNumber(q) {
+    if (q.n === 0n) return 0;
+    const neg = q.n < 0n;
+    const an = neg ? -q.n : q.n;
+    const ad = q.d;
+    if (ad === 1n && an <= 9007199254740991n) return neg ? -Number(an) : Number(an);
+    const bn = an.toString(2).length;
+    const bd = ad.toString(2).length;
+    const shift = 55 - (bn - bd);
+    let scaled;
+    if (shift >= 0) scaled = (an << BigInt(shift)) / ad;
+    else scaled = an / (ad << BigInt(-shift));
+    let val;
+    if (shift >= -1000 && shift <= 1000) {
+      val = Number(scaled) * Math.pow(2, -shift);
+    } else {
+      const half = shift >> 1;
+      val = (Number(scaled) * Math.pow(2, -half)) * Math.pow(2, -(shift - half));
+    }
+    return neg ? -val : val;
+  },
+
+  add(a, b) {
+    if (a.n === 0n) return b;
+    if (b.n === 0n) return a;
+    if (a.d === b.d) return Frac.make(a.n + b.n, a.d);
+    return Frac.make(a.n * b.d + b.n * a.d, a.d * b.d);
+  },
+
+  sub(a, b) {
+    if (b.n === 0n) return a;
+    if (a.n === 0n) return { n: -b.n, d: b.d };
+    if (a.d === b.d) return Frac.make(a.n - b.n, a.d);
+    return Frac.make(a.n * b.d - b.n * a.d, a.d * b.d);
+  },
+
+  mul(a, b) {
+    if (a.n === 0n || b.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.n, a.d * b.d);
+  },
+
+  div(a, b) {
+    if (b.n === 0n) throw new RangeError('Division by zero in Frac.div');
+    if (a.n === 0n) return Frac.ZERO;
+    return Frac.make(a.n * b.d, a.d * b.n);
+  },
+
+  neg(a) { return a.n === 0n ? Frac.ZERO : { n: -a.n, d: a.d }; },
+  abs(a) { return a.n < 0n ? { n: -a.n, d: a.d } : a; },
+  cmp(a, b) {
+    if (a.d === b.d) return a.n < b.n ? -1 : (a.n > b.n ? 1 : 0);
+    const l = a.n * b.d, r = b.n * a.d;
+    return l < r ? -1 : (l > r ? 1 : 0);
+  },
+  eq(a, b) { return a.n === b.n && a.d === b.d; },
+  lt(a, b) { return Frac.cmp(a, b) < 0; },
+  le(a, b) { return Frac.cmp(a, b) <= 0; },
+  gt(a, b) { return Frac.cmp(a, b) > 0; },
+  ge(a, b) { return Frac.cmp(a, b) >= 0; },
+  min(a, b) { return Frac.le(a, b) ? a : b; },
+  max(a, b) { return Frac.ge(a, b) ? a : b; }
+};
+
+// ============================================================================
+// Module B: Exact 1D Spatial Voting Engine
+// ============================================================================
+function validateQuota(n, qRequired) {
+  if (!Number.isInteger(n) || n < 1) {
+    throw new RangeError(`Expected non-empty legislator list, got length ${n}`);
+  }
+  if (!Number.isInteger(qRequired) || qRequired < 1 || qRequired > n) {
+    throw new RangeError(`Quota q=${qRequired} out of valid range [1, ${n}]`);
+  }
+}
+
+function sortPositionsQ(positions) {
+  return positions.map(Frac.toFrac).sort(Frac.cmp);
+}
+
+function prefers1DQ(voter, proposal, sq) {
+  const vQ = Frac.toFrac(voter);
+  const yQ = Frac.toFrac(proposal);
+  const sQ = Frac.toFrac(sq);
+  const dy = Frac.sub(yQ, vQ);
+  const ds = Frac.sub(sQ, vQ);
+  return Frac.lt(Frac.mul(dy, dy), Frac.mul(ds, ds));
+}
+
+function passes1DQ(positions, qRequired, proposal, sq) {
+  validateQuota(positions.length, qRequired);
+  const yQ = Frac.toFrac(proposal);
+  const sQ = Frac.toFrac(sq);
+  let votes = 0;
+  for (let i = 0; i < positions.length; i++) {
+    if (prefers1DQ(positions[i], yQ, sQ)) votes++;
+  }
+  return votes >= qRequired;
+}
+
+function inInterval1DQ(iv, x) {
+  if (!iv) return false;
+  const xQ = Frac.toFrac(x);
+  const leftOk = iv.leftClosed ? Frac.le(iv.lo, xQ) : Frac.lt(iv.lo, xQ);
+  if (!leftOk) return false;
+  return iv.rightClosed ? Frac.le(xQ, iv.hi) : Frac.lt(xQ, iv.hi);
+}
+
+function computeCore1DQ(positions, qRequired) {
+  const n = positions.length;
+  validateQuota(n, qRequired);
+  const s = sortPositionsQ(positions);
+  const lo = s[n - qRequired];
+  const hi = s[qRequired - 1];
+  if (Frac.gt(lo, hi)) return null;
+  return {
+    lo,
+    hi,
+    isPoint: Frac.eq(lo, hi),
+    widthQ: Frac.sub(hi, lo)
+  };
+}
+
+function inCore1DQ(coreQ, x) {
+  if (!coreQ) return false;
+  const xQ = Frac.toFrac(x);
+  return Frac.le(coreQ.lo, xQ) && Frac.le(xQ, coreQ.hi);
+}
+
+function coreContains1DQ(outerQ, innerQ) {
+  if (!innerQ) return true;
+  if (!outerQ) return false;
+  return Frac.le(outerQ.lo, innerQ.lo) && Frac.le(innerQ.hi, outerQ.hi);
+}
+
+function computeWinset1DQ(positions, qRequired, sq) {
+  const n = positions.length;
+  validateQuota(n, qRequired);
+  const s = sortPositionsQ(positions);
+  const sqQ = Frac.toFrac(sq);
+  const pivotRight = s[n - qRequired];
+  const pivotLeft = s[qRequired - 1];
+  const intervals = [];
+  let witness = null;
+
+  // Left lobe: proposals y < sq strictly beating sq
+  if (Frac.gt(sqQ, pivotLeft)) {
+    const lo = Frac.sub(Frac.mul(Frac.TWO, pivotLeft), sqQ);
+    intervals.push({ lo, hi: sqQ, leftClosed: false, rightClosed: false });
+    witness = pivotLeft;
+  }
+  // Right lobe: proposals y > sq strictly beating sq
+  if (Frac.lt(sqQ, pivotRight)) {
+    const hi = Frac.sub(Frac.mul(Frac.TWO, pivotRight), sqQ);
+    intervals.push({ lo: sqQ, hi, leftClosed: false, rightClosed: false });
+    if (!witness) witness = pivotRight;
+  }
+
+  const nonEmpty = intervals.length > 0;
+  return {
+    intervals,
+    nonEmpty,
+    witness,
+    blockingCoalition: nonEmpty ? null : {
+      leftBlockers: s.slice(0, n - qRequired + 1),
+      rightBlockers: s.slice(qRequired - 1, n),
+      minBlockingSize: n - qRequired + 1
+    },
+    contains(y) {
+      for (let i = 0; i < intervals.length; i++) {
+        if (inInterval1DQ(intervals[i], y)) return true;
+      }
+      return false;
+    }
+  };
+}
+
+function computeAmendableSet1DQ(oldCoreQ, newCoreQ) {
+  const intervals = [];
+  if (oldCoreQ) {
+    if (!newCoreQ || Frac.lt(newCoreQ.hi, oldCoreQ.lo) || Frac.gt(newCoreQ.lo, oldCoreQ.hi)) {
+      intervals.push({ lo: oldCoreQ.lo, hi: oldCoreQ.hi, leftClosed: true, rightClosed: true });
+    } else {
+      if (Frac.lt(oldCoreQ.lo, newCoreQ.lo)) {
+        intervals.push({ lo: oldCoreQ.lo, hi: newCoreQ.lo, leftClosed: true, rightClosed: false });
+      }
+      if (Frac.lt(newCoreQ.hi, oldCoreQ.hi)) {
+        intervals.push({ lo: newCoreQ.hi, hi: oldCoreQ.hi, leftClosed: false, rightClosed: true });
+      }
+    }
+  }
+  let totalWidthQ = Frac.ZERO;
+  for (let i = 0; i < intervals.length; i++) {
+    totalWidthQ = Frac.add(totalWidthQ, Frac.sub(intervals[i].hi, intervals[i].lo));
+  }
+  const nonEmpty = intervals.length > 0;
+  const isSingletonPoint = intervals.length === 1 && Frac.eq(intervals[0].lo, intervals[0].hi);
+  return {
+    intervals,
+    nonEmpty,
+    totalWidthQ,
+    isSingletonPoint,
+    contains(x) {
+      for (let i = 0; i < intervals.length; i++) {
+        if (inInterval1DQ(intervals[i], x)) return true;
+      }
+      return false;
+    }
+  };
+}
+
+function computeDisplacement1DQ(oldCoreQ, newCoreQ) {
+  if (!oldCoreQ || !newCoreQ) return null;
+  const hullLoQ = Frac.min(oldCoreQ.lo, newCoreQ.lo);
+  const hullHiQ = Frac.max(oldCoreQ.hi, newCoreQ.hi);
+  const intLoQ = Frac.max(oldCoreQ.lo, newCoreQ.lo);
+  const intHiQ = Frac.min(oldCoreQ.hi, newCoreQ.hi);
+  const oldCenterQ = Frac.mul(Frac.add(oldCoreQ.lo, oldCoreQ.hi), Frac.HALF);
+  const newCenterQ = Frac.mul(Frac.add(newCoreQ.lo, newCoreQ.hi), Frac.HALF);
+  const directionQ = Frac.sub(newCenterQ, oldCenterQ);
+  const coincide = Frac.eq(oldCoreQ.lo, newCoreQ.lo) && Frac.eq(oldCoreQ.hi, newCoreQ.hi);
+
+  const regions = [];
+  if (Frac.ge(intLoQ, intHiQ)) {
+    if (Frac.lt(hullLoQ, hullHiQ)) {
+      regions.push({ lo: hullLoQ, hi: hullHiQ, leftClosed: true, rightClosed: true });
+    }
+  } else {
+    if (Frac.lt(hullLoQ, intLoQ)) {
+      regions.push({ lo: hullLoQ, hi: intLoQ, leftClosed: true, rightClosed: false });
+    }
+    if (Frac.lt(intHiQ, hullHiQ)) {
+      regions.push({ lo: intHiQ, hi: hullHiQ, leftClosed: false, rightClosed: true });
+    }
+  }
+
+  let magnitudeQ = Frac.ZERO;
+  for (let i = 0; i < regions.length; i++) {
+    magnitudeQ = Frac.add(magnitudeQ, Frac.sub(regions[i].hi, regions[i].lo));
+  }
+
+  return {
+    hullLoQ,
+    hullHiQ,
+    oldCenterQ,
+    newCenterQ,
+    directionQ,
+    coincide,
+    regions,
+    magnitudeQ
+  };
+}
+
+// Backwards-compatible numeric wrappers backed directly by exact Frac arithmetic
+function computeCore(positions, qRequired) {
+  const c = computeCore1DQ(positions, qRequired);
+  return c ? [Frac.toNumber(c.lo), Frac.toNumber(c.hi)] : null;
+}
+
+function coreContains(outer, inner) {
+  const oQ = outer ? { lo: Frac.toFrac(outer[0]), hi: Frac.toFrac(outer[1]) } : null;
+  const iQ = inner ? { lo: Frac.toFrac(inner[0]), hi: Frac.toFrac(inner[1]) } : null;
+  return coreContains1DQ(oQ, iQ);
+}
+
+function getAmendableRegion(oldCore, newCore) {
+  const oQ = oldCore ? { lo: Frac.toFrac(oldCore[0]), hi: Frac.toFrac(oldCore[1]) } : null;
+  const nQ = newCore ? { lo: Frac.toFrac(newCore[0]), hi: Frac.toFrac(newCore[1]) } : null;
+  return computeAmendableSet1DQ(oQ, nQ).intervals.map(iv => [Frac.toNumber(iv.lo), Frac.toNumber(iv.hi)]);
+}
+
+function computeDisplacement(oldCore, newCore) {
+  if (!oldCore || !newCore) return null;
+  const oQ = { lo: Frac.toFrac(oldCore[0]), hi: Frac.toFrac(oldCore[1]) };
+  const nQ = { lo: Frac.toFrac(newCore[0]), hi: Frac.toFrac(newCore[1]) };
+  const d = computeDisplacement1DQ(oQ, nQ);
+  return {
+    regions: d.regions.map(iv => [Frac.toNumber(iv.lo), Frac.toNumber(iv.hi)]),
+    magnitude: Frac.toNumber(d.magnitudeQ),
+    direction: Frac.toNumber(d.directionQ),
+    coincide: d.coincide
+  };
+}
+
+window.PreferenceShiftMath = Object.freeze({
+  Frac: Object.freeze(Frac),
+  validateQuota,
+  sortPositionsQ,
+  prefers1DQ,
+  passes1DQ,
+  inInterval1DQ,
+  computeCore1DQ,
+  inCore1DQ,
+  coreContains1DQ,
+  computeWinset1DQ,
+  computeAmendableSet1DQ,
+  computeDisplacement1DQ,
+  computeCore,
+  coreContains,
+  getAmendableRegion,
+  computeDisplacement
+});
+
+// ============================================================================
+// Module C: UI State, Formatting & Exact SVG Rendering
+// ============================================================================
+const T = {
+  bg:'#ffffff', surface:'#f5f6f8', text:'#1a1d26', textMuted:'#5c6478', textDim:'#98a0b4',
+  accent:'#4862e3',
+  oldCore:'#c87a10', oldCoreFill:'rgba(200,122,16,0.14)',
+  newCore:'#1a8a82', newCoreFill:'rgba(26,138,130,0.12)',
+  amendable:'#d63a3a', amendableFill:'rgba(214,58,58,0.12)', amendableStripe:'#d63a3a',
+  displacement:'#6c5ce7', displacementFill:'rgba(108,92,231,0.07)', displacementStroke:'rgba(108,92,231,0.35)',
+  track:'#ccd0da', tick:'#b0b6c6', playerBg:'#ffffff', ghostLine:'#b0b6c6',
+};
+
+const N = 7;
+const MAJORITY_OPTIONS = [
+  { label:"Simple majority (4/7)", q:4 },
+  { label:"Five-sevenths (5/7)", q:5 },
+  { label:"Six-sevenths (6/7)", q:6 },
+  { label:"Unanimity (7/7)", q:7 },
+];
+const DEFAULT_OLD = [5,15,25,40,55,65,80];
+const DEFAULT_NEW = [5,15,27,40,48,72,88];
+
+let qIdx = 1, showShift = false, hasCustomShift = false;
+let oldPos = [...DEFAULT_OLD], newPos = [...DEFAULT_NEW];
+
+const MARGIN = {left:60,right:60};
+const CORE_Y_OLD = 68, TRACK_Y_OLD = 132, CORE_Y_NEW = 252, TRACK_Y_NEW = 316;
+const PLAYER_RADIUS = 16, CORE_BAR_H = 24, MIN_VIS_W = 8;
+
+function fmtCoord(q) {
+  if (q.d === 1n) return String(q.n);
+  return Frac.toNumber(q).toFixed(1);
+}
+
+function fmtEndpointPair(loQ, hiQ) {
+  const loNum = Frac.toNumber(loQ);
+  const hiNum = Frac.toNumber(hiQ);
+  let loDec = loQ.d === 1n ? 0 : 1;
+  let hiDec = hiQ.d === 1n ? 0 : 1;
+  let loStr = loDec === 0 ? String(loQ.n) : loNum.toFixed(loDec);
+  let hiStr = hiDec === 0 ? String(hiQ.n) : hiNum.toFixed(hiDec);
+  if (!Frac.eq(loQ, hiQ)) {
+    let dec = Math.max(1, loDec, hiDec);
+    while (loStr === hiStr && dec < 12) {
+      dec++;
+      loStr = loQ.d === 1n ? String(loQ.n) : loNum.toFixed(dec);
+      hiStr = hiQ.d === 1n ? String(hiQ.n) : hiNum.toFixed(dec);
+    }
+    if (loStr === hiStr) {
+      loStr = loNum.toPrecision(15);
+      hiStr = hiNum.toPrecision(15);
+    }
+  }
+  return [loStr, hiStr];
+}
+
+function fmtMeasure(q) {
+  const v = Frac.toNumber(q);
+  if (q.n > 0n && v < 0.05) return '< 0.1';
+  return v.toFixed(1);
+}
+
+function getSvgWidth() {
+  const el = document.getElementById('svgContainer');
+  return Math.max(400, Math.min(900, (el?el.clientWidth:720)-32));
+}
+
+// ─── SVG helpers ───────────────────────────────────────────────────
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag,attrs,children) {
+  const el = document.createElementNS(SVG_NS,tag);
+  for (const [k,v] of Object.entries(attrs||{})) el.setAttribute(k,v);
+  if (typeof children==='string') el.textContent=children;
+  else if (Array.isArray(children)) children.forEach(c=>{if(c)el.appendChild(c);});
+  return el;
+}
+
+// ─── UI ────────────────────────────────────────────────────────────
+function buildMajorityButtons() {
+  const grp = document.getElementById('majorityGroup');
+  grp.innerHTML = '';
+  MAJORITY_OPTIONS.forEach((opt,i) => {
+    const btn = document.createElement('button');
+    btn.textContent = opt.label;
+    btn.className = i===qIdx ? 'active' : '';
+    btn.onclick = () => { qIdx=i; render(); };
+    grp.appendChild(btn);
+  });
+}
+function toggleShift() { showShift = !showShift; render(); }
+function resetAll() { qIdx=1; showShift=false; hasCustomShift=false; oldPos=[...DEFAULT_OLD]; newPos=[...DEFAULT_NEW]; render(); }
+
+// ─── Drag ──────────────────────────────────────────────────────────
+let dragState = null;
+document.addEventListener('pointermove', e => {
+  if (!dragState) return;
+  const rect = dragState.svg.getBoundingClientRect();
+  if (!(rect && rect.width > 0)) return;
+  const svgX = ((e.clientX - rect.left) / rect.width) * dragState.svgWidth;
+  const pct = Math.max(0, Math.min(100, ((svgX - MARGIN.left) / dragState.trackWidth) * 100));
+  if (dragState.arrayName === 'old') {
+    oldPos[dragState.index] = pct;
+    if (!showShift && !hasCustomShift) newPos[dragState.index] = pct;
+  } else {
+    hasCustomShift = true;
+    newPos[dragState.index] = pct;
+  }
+  render();
+});
+document.addEventListener('pointerup', () => { dragState = null; });
+document.addEventListener('pointercancel', () => { dragState = null; });
+
+// ─── Render ────────────────────────────────────────────────────────
+function render() {
+  const svgWidth=getSvgWidth(), trackWidth=svgWidth-MARGIN.left-MARGIN.right;
+  const svgHeight = showShift ? 400 : 200;
+  const toX = pct => MARGIN.left+(pct/100)*trackWidth;
+  const q = MAJORITY_OPTIONS[qIdx].q;
+  const oldCoreQ = computeCore1DQ(oldPos, q);
+  const newCoreQ = showShift ? computeCore1DQ(newPos, q) : null;
+  const oldCore = oldCoreQ ? [Frac.toNumber(oldCoreQ.lo), Frac.toNumber(oldCoreQ.hi)] : null;
+  const newCore = newCoreQ ? [Frac.toNumber(newCoreQ.lo), Frac.toNumber(newCoreQ.hi)] : null;
+  const amendRes = showShift ? computeAmendableSet1DQ(oldCoreQ, newCoreQ) : computeAmendableSet1DQ(null, null);
+  const isSimpleMajority = q === 4;
+  const disp = (showShift && isSimpleMajority) ? computeDisplacement1DQ(oldCoreQ, newCoreQ) : null;
+
+  buildMajorityButtons();
+  const shiftBtn = document.getElementById('shiftBtn');
+  shiftBtn.textContent = showShift ? '◆ Shift Mode ON' : '○ Enable Shift Mode';
+  shiftBtn.className = 'btn-shift'+(showShift?' active':'');
+
+  const svg = document.getElementById('mainSvg');
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight}`);
+
+  // Defs
+  const defs = svgEl('defs',{});
+  defs.appendChild(svgEl('pattern',{id:'amend-stripes',width:'8',height:'8',patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},
+    [svgEl('line',{x1:'0',y1:'0',x2:'0',y2:'8',stroke:T.amendableStripe,'stroke-width':'1.5',opacity:'0.25'})]));
+  // Arrow marker for displacement
+  const marker = svgEl('marker',{id:'disp-arrow',viewBox:'0 0 10 10',refX:'9',refY:'5',markerWidth:'7',markerHeight:'7',orient:'auto-start-reverse'},
+    [svgEl('path',{d:'M 0 1 L 10 5 L 0 9 Z',fill:T.displacement})]);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  // ── Drawing helpers ──────────────────────────────────────────────
+  function drawTrack(trackY) {
+    svg.appendChild(svgEl('line',{x1:MARGIN.left,y1:trackY,x2:MARGIN.left+trackWidth,y2:trackY,stroke:T.track,'stroke-width':'2','stroke-linecap':'round'}));
+    for (let t=0;t<=100;t+=10) {
+      svg.appendChild(svgEl('line',{x1:toX(t),y1:trackY-5,x2:toX(t),y2:trackY+5,stroke:T.tick,'stroke-width':'1'}));
+      svg.appendChild(svgEl('text',{x:toX(t),y:trackY+18,'text-anchor':'middle',fill:T.textDim,'font-size':'9','font-family':"'JetBrains Mono',monospace"},String(t)));
+    }
+  }
+
+  function visualBar(core) {
+    const rawX1=toX(core[0]), rawX2=toX(core[1]), rawW=rawX2-rawX1;
+    if (rawW>=MIN_VIS_W) return [rawX1,rawX2];
+    const cx=(rawX1+rawX2)/2;
+    return [cx-MIN_VIS_W/2, cx+MIN_VIS_W/2];
+  }
+
+  function drawCoreBar(core,coreY,color,fillColor,label) {
+    if (!core) return;
+    const [x1,x2]=visualBar(core), w=x2-x1;
+    svg.appendChild(svgEl('rect',{x:x1,y:coreY-CORE_BAR_H/2,width:w,height:CORE_BAR_H,fill:fillColor,rx:'5',stroke:color,'stroke-width':'1.5'}));
+    svg.appendChild(svgEl('line',{x1:x1,y1:coreY-CORE_BAR_H/2+3,x2:x1,y2:coreY+CORE_BAR_H/2-3,stroke:color,'stroke-width':'3','stroke-linecap':'round'}));
+    svg.appendChild(svgEl('line',{x1:x2,y1:coreY-CORE_BAR_H/2+3,x2:x2,y2:coreY+CORE_BAR_H/2-3,stroke:color,'stroke-width':'3','stroke-linecap':'round'}));
+    svg.appendChild(svgEl('text',{x:x2+8,y:coreY+1,'text-anchor':'start','dominant-baseline':'central',fill:color,'font-size':'10.5','font-weight':'700','font-family':"'JetBrains Mono',monospace",style:'user-select:none'},label));
+  }
+
+  function drawDropLines(core,coreY,trackY,color) {
+    if (!core) return;
+    [core[0],core[1]].forEach(pos => {
+      svg.appendChild(svgEl('line',{x1:toX(pos),y1:coreY+CORE_BAR_H/2,x2:toX(pos),y2:trackY-PLAYER_RADIUS-4,stroke:color,'stroke-width':'1','stroke-dasharray':'2,3',opacity:'0.4'}));
+    });
+  }
+
+  function drawPlayers(positions,trackY,arrayName,color,labelFn) {
+    positions.forEach((pos,i) => {
+      const cx=toX(pos), cy=trackY;
+      const g=svgEl('g',{style:'cursor:grab'});
+      g.appendChild(svgEl('circle',{cx,cy,r:PLAYER_RADIUS+8,fill:'transparent'}));
+      g.appendChild(svgEl('circle',{cx,cy,r:PLAYER_RADIUS+4,fill:color,opacity:'0.06'}));
+      g.appendChild(svgEl('circle',{cx,cy,r:PLAYER_RADIUS,fill:T.playerBg,stroke:color,'stroke-width':'2.5'}));
+      g.appendChild(svgEl('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':'12','font-weight':'700','font-family':"'JetBrains Mono',monospace",style:'pointer-events:none;user-select:none'},labelFn(i)));
+      g.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof g.setPointerCapture === 'function') {
+          try { g.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        dragState={arrayName,index:i,svg,svgWidth,trackWidth};
+      });
+      svg.appendChild(g);
+    });
+  }
+
+  // ── OLD section ──────────────────────────────────────────────────
+  if (showShift) {
+    svg.appendChild(svgEl('text',{x:MARGIN.left-8,y:CORE_Y_OLD,'text-anchor':'end','dominant-baseline':'central',fill:T.oldCore,'font-size':'10','font-family':"'JetBrains Mono',monospace",'font-weight':'600'},'OLD'));
+  }
+  const isPointCore = Boolean(oldCoreQ && oldCoreQ.isPoint);
+  const oldPair = oldCoreQ ? fmtEndpointPair(oldCoreQ.lo, oldCoreQ.hi) : null;
+  const oldLabel = oldCoreQ ? (showShift ? 'Old Core' : (isPointCore ? `Core [${oldPair[0]}]` : `Core [${oldPair[0]}–${oldPair[1]}]`)) : '';
+  drawCoreBar(oldCore,CORE_Y_OLD,T.oldCore,T.oldCoreFill,oldLabel);
+  drawDropLines(oldCore,CORE_Y_OLD,TRACK_Y_OLD,T.oldCore);
+  drawTrack(TRACK_Y_OLD);
+  drawPlayers(oldPos,TRACK_Y_OLD,'old',T.oldCore,i=>String(i+1));
+
+  // ── SHIFT section ────────────────────────────────────────────────
+  if (showShift) {
+    // Ghost lines
+    newPos.forEach((np,i) => {
+      svg.appendChild(svgEl('line',{x1:toX(oldPos[i]),y1:TRACK_Y_OLD+PLAYER_RADIUS+2,x2:toX(np),y2:TRACK_Y_NEW-PLAYER_RADIUS-2,stroke:T.ghostLine,'stroke-width':'1','stroke-dasharray':'3,4',opacity:'0.4'}));
+    });
+
+    const aYtop = CORE_Y_OLD - CORE_BAR_H/2;
+    const aYbot = CORE_Y_NEW + CORE_BAR_H/2;
+    const midY = (CORE_Y_OLD + CORE_Y_NEW) / 2;
+
+    // ── Constitutional Change band (simple majority only) ───────────
+    if (disp && !disp.coincide) {
+      disp.regions.forEach(iv => {
+        const rawX1 = toX(Frac.toNumber(iv.lo)), rawX2 = toX(Frac.toNumber(iv.hi));
+        const w = Math.max(rawX2-rawX1, MIN_VIS_W);
+        const cx = (rawX1+rawX2)/2;
+        const x1 = cx - w/2;
+        const pad = 10;
+        svg.appendChild(svgEl('rect',{x:x1,y:aYtop-pad,width:w,height:aYbot-aYtop+pad*2,fill:T.displacementFill,rx:'6',stroke:T.displacementStroke,'stroke-width':'1','stroke-dasharray':'4,3'}));
+      });
+
+      // Displacement arrow: from old core center to new core center
+      const oldCx = toX(Frac.toNumber(disp.oldCenterQ));
+      const newCx = toX(Frac.toNumber(disp.newCenterQ));
+      const arrowY = midY + 24;
+      if (Math.abs(newCx-oldCx) > 3) {
+        svg.appendChild(svgEl('line',{x1:oldCx,y1:arrowY,x2:newCx,y2:arrowY,stroke:T.displacement,'stroke-width':'2','marker-end':'url(#disp-arrow)'}));
+      }
+      if (disp.magnitudeQ.n > 0n) {
+        svg.appendChild(svgEl('text',{x:(oldCx+newCx)/2,y:arrowY-10,'text-anchor':'middle','dominant-baseline':'auto',fill:T.displacement,'font-size':'10','font-weight':'700','font-family':"'JetBrains Mono',monospace",style:'user-select:none'},`${fmtMeasure(disp.magnitudeQ)} units`));
+      }
+    }
+
+    // ── Amendable regions (foreground layer) ───────────────────────
+    amendRes.intervals.forEach(iv => {
+      const rawX1 = toX(Frac.toNumber(iv.lo)), rawX2 = toX(Frac.toNumber(iv.hi));
+      const w = Math.max(rawX2-rawX1, MIN_VIS_W+2);
+      const cx = (rawX1+rawX2)/2; const x1 = cx-w/2;
+      const pad = 6, h = aYbot-aYtop+pad*2;
+      svg.appendChild(svgEl('rect',{x:x1,y:aYtop-pad,width:w,height:h,fill:T.amendableFill,rx:'4'}));
+      svg.appendChild(svgEl('rect',{x:x1,y:aYtop-pad,width:w,height:h,fill:'url(#amend-stripes)',rx:'4'}));
+    });
+
+    // Amendable labels (label both intervals when two separated regions exist)
+    const addAmendLabel = x => svg.appendChild(svgEl('text',{x,y:midY-8,'text-anchor':'middle','dominant-baseline':'auto',fill:T.amendable,'font-size':'10','font-weight':'700','font-family':"'JetBrains Mono',monospace",style:'user-select:none'},'AMENDABLE'));
+    if (amendRes.intervals.length === 1) {
+      const iv = amendRes.intervals[0];
+      addAmendLabel(toX((Frac.toNumber(iv.lo)+Frac.toNumber(iv.hi))/2));
+    } else if (amendRes.intervals.length >= 2) {
+      const x0 = toX((Frac.toNumber(amendRes.intervals[0].lo)+Frac.toNumber(amendRes.intervals[0].hi))/2);
+      const x1 = toX((Frac.toNumber(amendRes.intervals[1].lo)+Frac.toNumber(amendRes.intervals[1].hi))/2);
+      if (Math.abs(x1 - x0) >= 72) {
+        addAmendLabel(x0);
+        addAmendLabel(x1);
+      } else {
+        addAmendLabel((x0 + x1) / 2);
+      }
+    }
+
+    // NEW label + core
+    svg.appendChild(svgEl('text',{x:MARGIN.left-8,y:CORE_Y_NEW,'text-anchor':'end','dominant-baseline':'central',fill:T.newCore,'font-size':'10','font-family':"'JetBrains Mono',monospace",'font-weight':'600'},'NEW'));
+    const isNewPoint = Boolean(newCoreQ && newCoreQ.isPoint);
+    const newPair = newCoreQ ? fmtEndpointPair(newCoreQ.lo, newCoreQ.hi) : null;
+    const newLabel = newCoreQ ? (isNewPoint ? `New Core [${newPair[0]}]` : `New Core [${newPair[0]}–${newPair[1]}]`) : '';
+    drawCoreBar(newCore,CORE_Y_NEW,T.newCore,T.newCoreFill,newLabel);
+    drawDropLines(newCore,CORE_Y_NEW,TRACK_Y_NEW,T.newCore);
+    drawTrack(TRACK_Y_NEW);
+    drawPlayers(newPos,TRACK_Y_NEW,'new',T.newCore,i=>`${i+1}'`);
+  }
+
+  // ── Info Cards ───────────────────────────────────────────────────
+  const cardsPanel = document.getElementById('cardsPanel');
+  cardsPanel.innerHTML = '';
+
+  const sortedOldQ = sortPositionsQ(oldPos);
+  const isMedianPoint = isPointCore && (N % 2 === 1) && Frac.eq(oldCoreQ.lo, sortedOldQ[(N - 1) >> 1]);
+  const coreSummary = oldCoreQ
+    ? (isPointCore
+        ? `Core is a single point at position ${oldPair[0]}${isMedianPoint ? ' (the median)' : ''}`
+        : `Core spans from position ${oldPair[0]} to ${oldPair[1]}`)
+    : 'Core is empty — any provision can be amended';
+
+  const card1 = document.createElement('div');
+  card1.className = 'card';
+  card1.innerHTML = `
+    <div class="card-label" style="color:var(--old-core)">${showShift?'Old ':''}Constitutional Core</div>
+    <div class="card-body">${coreSummary}</div>
+    <div class="card-sub">Requires <strong style="color:var(--accent)">${q}/${N}</strong> votes to amend. A blocking coalition of <strong style="color:var(--text)">${N-q+1}</strong> legislator${N-q+1>1?'s':''} can prevent any change within the core.</div>`;
+  cardsPanel.appendChild(card1);
+
+  if (showShift) {
+    // Amendable card
+    let amendSummary = '';
+    if (amendRes.nonEmpty) {
+      if (amendRes.totalWidthQ.n === 0n) {
+        amendSummary = `The old core point (at ${fmtCoord(oldCoreQ.lo)}) now falls outside the new core — it can be amended.`;
+      } else {
+        amendSummary = `${fmtMeasure(amendRes.totalWidthQ)} units of the old core are no longer protected and can be changed.`;
+      }
+    } else if (!oldCoreQ) {
+      amendSummary = 'Old core was empty — everything was already amendable.';
+    } else if (coreContains1DQ(newCoreQ, oldCoreQ)) {
+      amendSummary = 'New core fully contains old core — no amendment is possible.';
+    } else {
+      amendSummary = 'No amendable region.';
+    }
+
+    const card2 = document.createElement('div');
+    card2.className = 'card';
+    card2.style.borderColor = amendRes.nonEmpty ? 'rgba(214,58,58,0.3)' : '';
+    card2.innerHTML = `
+      <div class="card-label" style="color:var(--amendable)">Amendable Set</div>
+      <div class="card-body">${amendSummary}</div>
+      <div class="card-sub">Old core minus new core: <em>what</em> loses constitutional protection.</div>`;
+    cardsPanel.appendChild(card2);
+
+    // Constitutional Change card (simple majority only)
+    if (disp && !disp.coincide) {
+      const dir = disp.directionQ.n > 0n ? 'rightward' : (disp.directionQ.n < 0n ? 'leftward' : '');
+      const winOld = computeWinset1DQ(newPos, q, oldCoreQ.lo);
+      const oldStr = fmtCoord(oldCoreQ.lo);
+      const newStr = fmtCoord(newCoreQ.lo);
+      let winNote = '';
+      if (winOld.intervals.length === 1) {
+        const [wLo, wHi] = fmtEndpointPair(winOld.intervals[0].lo, winOld.intervals[0].hi);
+        winNote = ` In a single majority vote, any proposal in (${wLo}, ${wHi}) can defeat ${oldStr}, depending on agenda-setting power.`;
+      }
+      const card3 = document.createElement('div');
+      card3.className = 'card';
+      card3.style.borderColor = 'rgba(108,92,231,0.3)';
+      card3.innerHTML = `
+        <div class="card-label" style="color:var(--displacement)">Constitutional Change</div>
+        <div class="card-body">${fmtMeasure(disp.magnitudeQ)} units${dir ? ' '+dir : ''}</div>
+        <div class="card-sub">Equilibrium displacement from the old median (${oldStr}) to the new median (${newStr}), assuming amendments converge to the new core.${winNote}</div>`;
+      cardsPanel.appendChild(card3);
+    } else if (disp && disp.coincide) {
+      const card3 = document.createElement('div');
+      card3.className = 'card';
+      card3.innerHTML = `
+        <div class="card-label" style="color:var(--displacement)">Constitutional Change</div>
+        <div class="card-body">Zero — cores coincide, no constitutional change.</div>
+        <div class="card-sub">Old and new cores occupy the same position.</div>`;
+      cardsPanel.appendChild(card3);
+    }
+  }
+}
+
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
